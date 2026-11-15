@@ -205,6 +205,7 @@ export default function WelcomeCrew() {
                 {character.name} <span lang="ja">{character.japanese}</span>
               </h3>
               <p className="loubag-font">{character.role}</p>
+              <span className={styles.characterNote}>{character.note}</span>
             </div>
           </div>
         ))}

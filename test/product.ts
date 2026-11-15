@@ -9,11 +9,11 @@ const products = [
   },
   {
     id: 2,
-    name: "Bella Skinhydra Masque",
+    name: "Bella Skinhydra Masqueeeeeee",
     price: 40,
     image: "/2.jpg",
     description:
-      "An ultra-hydrating face masque infused with botanical extracts that deeply nourishes and smooths dry, tired skin.",
+      "An ultra-hydrating face masque infused with botanical extracts that deeply nourishes and smooths dry, tired skin.kkkkkkkkkkk",
   },
   {
     id: 3,

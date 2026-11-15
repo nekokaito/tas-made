@@ -146,9 +146,7 @@
   border-radius: 5px;
   background: #f9e8ed;
   color: #71344f;
-  font:
-    italic 13px Georgia,
-    serif;
+  font: italic 13px var(--font-shantell-sans), cursive;
   white-space: nowrap;
   box-shadow: 0 4px 10px #354e4110;
   transition: transform 250ms;
@@ -188,9 +186,7 @@
 .characterNote {
   display: block;
   margin-top: 7px;
-  font:
-    italic 12px Georgia,
-    serif;
+  font: italic 12px var(--font-shantell-sans), cursive;
   color: #65735f;
 }
 .copy {
@@ -250,9 +246,7 @@
   margin-bottom: 9px;
 }
 .greeting p {
-  font:
-    italic 15px/1.6 Georgia,
-    serif;
+  font: italic 15px/1.6 var(--font-shantell-sans), cursive;
 }
 .shopLink {
   display: flex;

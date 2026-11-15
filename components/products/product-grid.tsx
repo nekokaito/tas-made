@@ -33,14 +33,12 @@ export default function ProductGrid({ products }: ProductGridProps) {
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                 />
               </div>
-              <div
-                className="flex min-w-0 flex-col items-start gap-1 m-2 bg-[#ddd3eeda] rounded-xl p-2.5 sm:m-3 sm:p-3 md:absolute md:inset-x-3 md:bottom-3 md:m-0 md:flex-row md:items-center md:justify-between md:gap-2 md:rounded-4xl md:p-3"
-              >
-                <h3 className="min-w-0 flex-1 text-xs sm:text-sm font-medium text-foreground line-clamp-2 wrap-anywhere">
+              <div className="flex min-w-0 flex-col items-start gap-1 m-2 bg-[#ddd3eeda] rounded-xl p-2.5 sm:m-3 sm:p-3 md:absolute md:inset-x-3 md:bottom-3 md:m-0 md:flex-row md:items-center md:justify-between md:gap-2 md:rounded-4xl md:p-3">
+                <h3 className="min-w-0 flex-1 text-xs sm:text-sm font-medium text-foreground line-clamp-2 wrap-anywhere loubag-font">
                   {product.name}
                 </h3>
-                <p className="shrink-0 whitespace-nowrap text-accent font-semibold text-base sm:text-lg md:text-xl">
-                  ${product.price}
+                <p className="shrink-0 whitespace-nowrap text-[#945d96] font-semibold text-base sm:text-lg md:text-xl loubag-font">
+                  ৳{product.price}
                 </p>
               </div>
             </motion.div>

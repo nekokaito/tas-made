@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import { Geist, Geist_Mono, Cabin_Sketch } from "next/font/google";
+import { Geist, Geist_Mono, Cabin_Sketch, Shantell_Sans } from "next/font/google";
 import localFont from "next/font/local";
 import { Providers } from "@/context/providers";
 import BottomNav from "@/components/share/bottom-nav";
@@ -40,6 +40,12 @@ const cabinSketch = Cabin_Sketch({
   weight: ["400", "700"],
 });
 
+const shantellSans = Shantell_Sans({
+  subsets: ["latin"],
+  variable: "--font-shantell-sans",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
   title: "Tas Made",
   description: "High-quality & heartfelt\nMade to last, stitched with care",
@@ -53,7 +59,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
-        className={`${loubag.variable} ${geistSans.variable} ${geistMono.variable} ${cabinSketch.variable} antialiased`}
+        className={`${loubag.variable} ${geistSans.variable} ${geistMono.variable} ${cabinSketch.variable} ${shantellSans.variable} antialiased`}
       >
         <Providers>{children}</Providers>
         <SiteFooter />
