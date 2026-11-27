@@ -7,9 +7,11 @@ import Image from "next/image";
 import Link from "next/link";
 import gsap from "gsap";
 import { useProductStore } from "@/lib/product-store";
-import products from "@/test/product";
+import { useCatalog } from "@/lib/use-catalog";
 
 export default function RelatedProducts({ productId }: { productId: number }) {
+  const { data } = useCatalog();
+  const products = data?.products ?? [];
   const [startIndex, setStartIndex] = useState(0);
   const isAnimatingRef = useRef(false);
   const trackRef = useRef<HTMLDivElement>(null);
@@ -158,9 +160,7 @@ export default function RelatedProducts({ productId }: { productId: number }) {
           >
             {displayedProducts.map((product, idx) => {
               const stableKey =
-                count === 3 && idx === 3
-                  ? `${product.id}-clone`
-                  : product.id;
+                count === 3 && idx === 3 ? `${product.id}-clone` : product.id;
 
               return (
                 <Link

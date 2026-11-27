@@ -14,10 +14,12 @@ import { selectCartItemCount, useCartStore } from "@/lib/cart-store";
 import { selectWishlistCount, useWishlistStore } from "@/lib/wishlist-store";
 import AddToBagSection from "@/components/products/add-bag-section";
 import RelatedProducts from "@/components/products/related-products";
-import products from "@/test/product";
+import { useCatalog } from "@/lib/use-catalog";
 import type { Product } from "@/types/product";
 
 export default function ProductDetail() {
+  const { data } = useCatalog();
+  const products = data?.products ?? [];
   const { id } = useParams<{ id: string }>();
   const product: Product | undefined = products.find(
     (item) => item.id === Number(id),

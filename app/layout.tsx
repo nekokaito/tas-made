@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import { Geist, Geist_Mono, Cabin_Sketch, Shantell_Sans } from "next/font/google";
+import {
+  Geist,
+  Geist_Mono,
+  Cabin_Sketch,
+  Shantell_Sans,
+} from "next/font/google";
 import localFont from "next/font/local";
 import { Providers } from "@/context/providers";
-import BottomNav from "@/components/share/bottom-nav";
-import MusicToggle from "@/components/share/music-toggle";
-import SakuraCursor from "@/components/share/sakura-cursor";
-import SiteFooter from "@/components/share/site-footer";
+import StorefrontExtras from "@/components/share/storefront-extras";
+import { readCatalog } from "@/lib/cms/catalog";
 
 const loubag = localFont({
   src: [
@@ -51,21 +54,23 @@ export const metadata: Metadata = {
   description: "High-quality & heartfelt\nMade to last, stitched with care",
 };
 
-export default function RootLayout({
+export const dynamic = "force-dynamic";
+
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const catalog = await readCatalog();
   return (
     <html lang="en">
       <body
         className={`${loubag.variable} ${geistSans.variable} ${geistMono.variable} ${cabinSketch.variable} ${shantellSans.variable} antialiased`}
       >
-        <Providers>{children}</Providers>
-        <SiteFooter />
-        <BottomNav />
-        <MusicToggle />
-        <SakuraCursor />
+        <Providers initialCatalog={catalog}>
+          {children}
+          <StorefrontExtras />
+        </Providers>
       </body>
     </html>
   );

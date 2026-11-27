@@ -1,5 +1,23 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## Product CMS
+
+Open `/cms` to search, edit, update, and delete existing products. The CMS uses shadcn-style components built on the installed Radix primitives. It includes a password login, server validation, delete confirmation, and revision checks to prevent overwriting another editor's changes. Product creation and image uploads are outside this first version; images must already exist in `public`.
+
+Add a private server variable to `.env.local`, then restart the development server:
+
+```dotenv
+CMS_PASSWORD=replace-with-a-long-unique-password
+```
+
+Use at least 12 characters. Never use a `NEXT_PUBLIC_` prefix for this password. Changing the password invalidates existing sessions. Sessions expire after eight hours; production requires HTTPS for the secure session cookie. Ten login attempts per minute are allowed per server process.
+
+The existing `test/product.ts` catalog seeds the store until the first successful edit or deletion. Changes are saved atomically in `data/products.json` (ignored by Git), including an intentionally empty catalog. Back up this file. Optionally set `CMS_DATA_DIR` to an absolute directory on a persistent writable volume.
+
+This storage implementation supports **one long-running Node.js server process**. A read-only, ephemeral, serverless, or multi-instance deployment needs shared database storage before using the CMS in production. Do not rely on the local file on Vercel. Concurrent requests within the supported single process are serialized, and stale edits receive a conflict response; reload products and reopen the editor to retry.
+
+The products list, product details, new arrivals, related products, favorites, and custom-order references all read the shared catalog. Open storefront tabs refresh on focus. Existing bag items retain the product snapshot stored when added.
+
 ## Getting Started
 
 First, run the development server:

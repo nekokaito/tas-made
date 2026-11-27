@@ -4,9 +4,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Heart, X } from "lucide-react";
 import { useWishlistStore } from "@/lib/wishlist-store";
-import products from "@/test/product";
+import { useCatalog } from "@/lib/use-catalog";
 
 export default function WishlistPage() {
+  const { data } = useCatalog();
+  const products = data?.products ?? [];
   const favoriteIds = useWishlistStore((state) => state.favoriteIds);
   const removeFavorite = useWishlistStore((state) => state.removeFavorite);
   const favorites = products.filter((product) =>

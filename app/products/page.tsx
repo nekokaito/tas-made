@@ -4,9 +4,11 @@ import { useState } from "react";
 import { Search } from "lucide-react";
 
 import ProductGrid from "@/components/products/product-grid";
-import products from "@/test/product";
+import { useCatalog } from "@/lib/use-catalog";
 
 export default function ProductsPage() {
+  const { data } = useCatalog();
+  const products = data?.products ?? [];
   const [activeCategory, setActiveCategory] = useState("Popular");
   const [searchQuery, setSearchQuery] = useState("");
 

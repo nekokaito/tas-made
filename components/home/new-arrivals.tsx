@@ -1,8 +1,11 @@
+"use client";
 import ProductGrid from "@/components/products/product-grid";
-import products from "@/test/product";
+import { useCatalog } from "@/lib/use-catalog";
 import styles from "./home.module.css";
 
 export default function NewArrivals() {
+  const { data } = useCatalog();
+  const products = data?.products ?? [];
   const latestProducts = products.slice(-4).reverse();
 
   return (

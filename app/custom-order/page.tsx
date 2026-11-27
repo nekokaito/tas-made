@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, ImagePlus, PackageOpen } from "lucide-react";
-import products from "@/test/product";
+import { useCatalog } from "@/lib/use-catalog";
 import { useCartStore } from "@/lib/cart-store";
 import type { Product } from "@/types/product";
 import {
@@ -50,7 +50,10 @@ function statusLabel(status: CustomOrder["status"]) {
   return labels[status];
 }
 
-function productFromCustomOrder(order: CustomOrder): Product {
+function productFromCustomOrder(
+  order: CustomOrder,
+  products: Product[],
+): Product {
   const reference = products.find(
     (product) => product.id === order.referenceProductId,
   );
@@ -65,6 +68,8 @@ function productFromCustomOrder(order: CustomOrder): Product {
 }
 
 export default function CustomOrderPage() {
+  const { data } = useCatalog();
+  const products = data?.products ?? [];
   const [orders, setOrders] = useState<CustomOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [view, setView] = useState<"list" | "form">("list");
@@ -170,7 +175,7 @@ export default function CustomOrderPage() {
     try {
       await saveCustomOrder(updated);
       await useCartStore.persist.rehydrate();
-      addCustomOrderItem(productFromCustomOrder(updated));
+      addCustomOrderItem(productFromCustomOrder(updated, products));
       setOrders((current) =>
         current.map((order) => (order.id === updated.id ? updated : order)),
       );
@@ -523,7 +528,9 @@ export default function CustomOrderPage() {
                       type="button"
                       className={styles.bagLink}
                       onClick={() =>
-                        addCustomOrderItem(productFromCustomOrder(selected))
+                        addCustomOrderItem(
+                          productFromCustomOrder(selected, products),
+                        )
                       }
                     >
                       Add back to bag <ArrowRight size={16} />
