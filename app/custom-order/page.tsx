@@ -237,7 +237,6 @@ export default function CustomOrderPage() {
           <ArrowLeft size={16} /> Back to home
         </Link>
         <header className={styles.header}>
-          
           <h1 className="loubag-font">Your custom order</h1>
           <p>
             Tell us what you imagine. A color, a character, a little gift, or
@@ -635,7 +634,6 @@ export default function CustomOrderPage() {
           <section aria-labelledby="list-title">
             <div className={styles.listHeader}>
               <div>
-                <p className={styles.eyebrow}>Your ideas</p>
                 <h2 id="list-title" className="loubag-font">
                   Custom requests
                 </h2>

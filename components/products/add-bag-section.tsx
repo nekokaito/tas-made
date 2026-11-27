@@ -35,12 +35,15 @@ export default function AddToBagSection({ product }: { product: Product }) {
     if (reduceMotion) return;
 
     const isMobile = window.matchMedia("(max-width: 767px)").matches;
-    const selector = kind === "bag"
-      ? isMobile ? '[data-bag-target="mobile"]' : '[data-bag-target="product"]'
-      : isMobile ? '[data-favorite-target="mobile"]' : '[data-favorite-target="product"]';
-    const target = document.querySelector<HTMLElement>(
-      selector,
-    );
+    const selector =
+      kind === "bag"
+        ? isMobile
+          ? '[data-bag-target="mobile"]'
+          : '[data-bag-target="product"]'
+        : isMobile
+          ? '[data-favorite-target="mobile"]'
+          : '[data-favorite-target="product"]';
+    const target = document.querySelector<HTMLElement>(selector);
     if (!target) return;
 
     const buttonRect = event.currentTarget.getBoundingClientRect();
@@ -80,13 +83,13 @@ export default function AddToBagSection({ product }: { product: Product }) {
   };
 
   return (
-    <div className="px-3 w-full flex justify-between gap-4 pt-4 md:pt-8">
+    <div className="px-3 w-full flex justify-between loubag-font gap-4 pt-4 md:pt-8">
       <button
         type="button"
         aria-label={isFavorite ? "Remove from favorites" : "Add to favorites"}
         aria-pressed={isFavorite}
         onClick={handleFavorite}
-        className="w-14 h-14 md:w-16 md:h-16 rounded-full border-2 border-primary flex items-center justify-center hover:bg-secondary transition-colors"
+        className="w-14 h-14 md:w-16 md:h-16  rounded-full border-2 border-primary flex items-center justify-center hover:bg-secondary transition-colors"
       >
         <Heart
           className={`w-6 h-6 md:w-7 md:h-7 ${
@@ -122,7 +125,9 @@ export default function AddToBagSection({ product }: { product: Product }) {
           }}
           transition={{ duration: 0.7, ease: "easeInOut" }}
           onAnimationComplete={() =>
-            setFlights((current) => current.filter((flight) => flight.id !== id))
+            setFlights((current) =>
+              current.filter((flight) => flight.id !== id),
+            )
           }
         >
           {kind === "favorite" ? (

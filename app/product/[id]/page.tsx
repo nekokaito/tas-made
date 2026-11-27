@@ -109,7 +109,7 @@ export default function ProductDetail() {
             <div className="flex flex-wrap items-start justify-between gap-4">
               {/* Title and Rating */}
               <div className="min-w-0 max-w-full">
-                <h1 className="text-2xl md:text-3xl font-serif text-foreground mb-4 wrap-break-word">
+                <h1 className="text-2xl md:text-3xl loubag-font text-foreground mb-4 wrap-break-word">
                   {product.name}
                 </h1>
                 <div className="flex items-center gap-2">
@@ -134,14 +134,14 @@ export default function ProductDetail() {
 
               {/* Price */}
               <div className="min-w-0 max-w-full">
-                <p className="text-4xl lg:text-5xl font-bold text-foreground wrap-break-word">
-                  ${product.price}
+                <p className="text-4xl lg:text-5xl loubag-font font-bold text-foreground wrap-break-word">
+                  ৳{product.price}
                 </p>
               </div>
             </div>
             {/* Description */}
             <div>
-              <p className="text-foreground text-base md:text-lg leading-relaxed wrap-break-word">
+              <p className="text-foreground geist-font text-base md:text-lg leading-relaxed wrap-break-word">
                 {product.description}
               </p>
             </div>

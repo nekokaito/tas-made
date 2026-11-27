@@ -167,9 +167,9 @@ export default function BagPage() {
 
           <aside className={styles.summary} aria-labelledby="summary-title">
             <div className={styles.summaryDecoration} aria-hidden="true">
-              ✳
+              ৳
             </div>
-            <p className={styles.summaryEyebrow}>A LITTLE SOMETHING SPECIAL</p>
+
             <h2 id="summary-title">Order summary</h2>
             <div className={styles.summaryRows}>
               <div>
