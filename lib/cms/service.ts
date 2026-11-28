@@ -36,7 +36,7 @@ const tables = {
   notifications: "notifications",
 } as const;
 const searchColumns: Record<Resource, string[]> = {
-  products: ["name"],
+  products: ["name", "product_code"],
   categories: ["name", "slug"],
   users: ["name", "email", "phone"],
   "custom-orders": ["title"],

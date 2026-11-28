@@ -6,6 +6,7 @@ import MusicToggle from "./music-toggle";
 import SakuraCursor from "./sakura-cursor";
 export default function StorefrontExtras() {
   const pathname = usePathname();
+  if (pathname === "/login" || pathname === "/signup") return <SakuraCursor />;
   if (pathname === "/cms" || pathname.startsWith("/cms/")) return null;
   return (
     <>

@@ -1,35 +1,12 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import type { UploadApiResponse } from "cloudinary";
+import { readImageForm, uploadImage } from "@/lib/media";
 import { getCloudinary } from "@/lib/cloudinary";
 import { CmsError } from "./errors";
 import type { createClient } from "@/lib/supabase/server";
 
-const limit = 4 * 1024 * 1024;
 export async function readProductForm(request: Request) {
-  const contentType = request.headers.get("content-type") || "";
-  const reader = request.body?.getReader();
-  if (!reader) throw new CmsError(400, "Product data is required.");
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  while (true) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > limit + 65536) {
-      await reader.cancel();
-      throw new CmsError(413, "Use an image smaller than 4 MiB.");
-    }
-    chunks.push(value);
-  }
-  let form: FormData;
-  try {
-    form = await new Response(Buffer.concat(chunks), {
-      headers: { "Content-Type": contentType },
-    }).formData();
-  } catch {
-    throw new CmsError(400, "Invalid product form.");
-  }
+  const form = await readImageForm(request);
   const data = form.get("data");
   if (typeof data !== "string")
     throw new CmsError(400, "Product details are required.");
@@ -41,50 +18,7 @@ export async function readProductForm(request: Request) {
 }
 
 export async function uploadProductImage(file: File) {
-  if (file.size > limit)
-    throw new CmsError(413, "Use an image smaller than 4 MiB.");
-  const buffer = Buffer.from(await file.arrayBuffer());
-  const jpeg = buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
-  const png = buffer
-    .subarray(0, 8)
-    .equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
-  const webp =
-    buffer.toString("ascii", 0, 4) === "RIFF" &&
-    buffer.toString("ascii", 8, 12) === "WEBP";
-  if (!jpeg && !png && !webp)
-    throw new CmsError(400, "Choose a JPEG, PNG, or WebP image.");
-  const cloudinary = getCloudinary();
-  const publicId = `tasmade/products/${randomUUID()}`;
-  return new Promise<UploadApiResponse>((resolve, reject) => {
-    const stream = cloudinary.uploader.upload_stream(
-      {
-        public_id: publicId,
-        resource_type: "image",
-        type: "upload",
-        allowed_formats: ["jpg", "jpeg", "png", "webp"],
-        overwrite: false,
-      },
-      (error, result) => {
-        if (error || !result) {
-          // A lost upload response may still leave an asset at the chosen ID.
-          console.error("CMS uncertain upload needs cleanup check", {
-            publicId,
-          });
-          reject(
-            new CmsError(
-              502,
-              "Image upload failed. Your product has not been saved.",
-            ),
-          );
-        } else resolve(result);
-      },
-    );
-    stream.on("error", () => {
-      console.error("CMS uncertain upload needs cleanup check", { publicId });
-      reject(new CmsError(502, "Image upload failed. Please retry."));
-    });
-    stream.end(buffer);
-  });
+  return uploadImage(file, `tasmade/products/${randomUUID()}`);
 }
 
 export async function cleanupProductImage(

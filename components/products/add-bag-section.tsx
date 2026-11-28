@@ -23,6 +23,13 @@ export default function AddToBagSection({ product }: { product: Product }) {
   const nextFlightId = useRef(0);
   const reduceMotion = useReducedMotion();
   const addItem = useCartStore((state) => state.addItem);
+  const quantityInBag = useCartStore(
+    (state) =>
+      state.items.find((item) => item.product.id === product.id)?.quantity ?? 0,
+  );
+  const outOfStock = product.stock === 0;
+  const atStockLimit =
+    product.stock !== undefined && quantityInBag >= product.stock;
   const isFavorite = useWishlistStore((state) =>
     state.favoriteIds.includes(product.id),
   );
@@ -100,10 +107,19 @@ export default function AddToBagSection({ product }: { product: Product }) {
 
       <button
         type="button"
+        disabled={outOfStock || atStockLimit}
         onClick={handleAddToBag}
-        className="flex-1 bg-accent text-primary-foreground rounded-full py-4 md:py-5 font-semibold text-lg md:text-xl flex items-center justify-center gap-2 hover:opacity-90 transition-opacity"
+        className="flex-1 bg-accent text-primary-foreground rounded-full py-4 md:py-5 font-semibold text-lg md:text-xl flex items-center justify-center gap-2 hover:opacity-90 transition-opacity disabled:opacity-50"
       >
-        <span>{added ? "Added to bag · Add another" : "Add to bag"}</span>
+        <span>
+          {outOfStock
+            ? "Out of stock"
+            : atStockLimit
+              ? "All available stock in bag"
+              : added
+                ? "Added to bag · Add another"
+                : "Add to bag"}
+        </span>
         <ShoppingBag className="w-5 h-5 md:w-6 md:h-6" />
       </button>
       <span className="sr-only" role="status">

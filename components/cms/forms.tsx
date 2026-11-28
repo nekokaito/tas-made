@@ -5,7 +5,11 @@ import Image from "next/image";
 import { useQuery } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { slugify } from "@/lib/cms/schemas";
+import {
+  slugify,
+  PRODUCT_NAME_MAX_LENGTH,
+  PRODUCT_DESCRIPTION_MAX_LENGTH,
+} from "@/lib/cms/schemas";
 import { cmsApi, type CmsList, type CmsRow } from "./client";
 
 const control =
@@ -174,11 +178,17 @@ export function CmsForm({
     >
       <fieldset disabled={busy} className="space-y-4 disabled:opacity-60">
         {["products", "categories", "profile"].includes(section) && (
-          <Field title="Name">
+          <Field
+            title={
+              section === "products"
+                ? `Name (max ${PRODUCT_NAME_MAX_LENGTH} characters)`
+                : "Name"
+            }
+          >
             <Input
               name="name"
               required
-              maxLength={160}
+              maxLength={section === "products" ? PRODUCT_NAME_MAX_LENGTH : 160}
               value={name}
               onChange={(event) => {
                 setName(event.target.value);
@@ -291,12 +301,14 @@ export function CmsForm({
                 className="h-40 w-full rounded-lg object-contain bg-[#faf9fc]"
               />
             )}
-            <Field title="Description">
+            <Field
+              title={`Description (max ${PRODUCT_DESCRIPTION_MAX_LENGTH} characters)`}
+            >
               <textarea
                 className={control}
                 name="description"
                 rows={4}
-                maxLength={5000}
+                maxLength={PRODUCT_DESCRIPTION_MAX_LENGTH}
                 defaultValue={text(row, "description")}
               />
             </Field>

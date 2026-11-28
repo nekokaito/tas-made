@@ -54,7 +54,7 @@ try {
   output += `}; Views: { [_ in never]: never }; Functions: {\n`;
   const { rows: functions } =
     await db.query(`select p.proname,p.proargnames,p.proargtypes::oid[] types,p.prorettype::regtype::text result,p.proretset
-    from pg_proc p where pronamespace='public'::regnamespace and proname like 'cms_%' order by proname`);
+    from pg_proc p where pronamespace='public'::regnamespace and (proname like 'cms_%' or proname like 'customer_%') order by proname`);
   const { rows: pgTypes } = await db.query("select oid,typname from pg_type");
   const typeMap = new Map(pgTypes.map((row) => [row.oid, row.typname]));
   const fnType = (name) =>

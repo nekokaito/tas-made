@@ -9,7 +9,6 @@ import {
 import localFont from "next/font/local";
 import { Providers } from "@/context/providers";
 import StorefrontExtras from "@/components/share/storefront-extras";
-import { readCatalog } from "@/lib/cms/catalog";
 
 const loubag = localFont({
   src: [
@@ -61,13 +60,12 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const catalog = await readCatalog();
   return (
     <html lang="en">
       <body
         className={`${loubag.variable} ${geistSans.variable} ${geistMono.variable} ${cabinSketch.variable} ${shantellSans.variable} antialiased`}
       >
-        <Providers initialCatalog={catalog}>
+        <Providers>
           {children}
           <StorefrontExtras />
         </Providers>

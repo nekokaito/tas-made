@@ -5,7 +5,15 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, RefreshCw, Search } from "lucide-react";
+import {
+  Pencil,
+  Plus,
+  RefreshCw,
+  Search,
+  ToggleLeft,
+  ToggleRight,
+  Trash2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -36,7 +44,15 @@ import {
 import type { Json } from "@/types/database";
 
 const columns: Record<string, string[]> = {
-  products: ["name", "price", "stock", "bestseller", "is_active"],
+  products: [
+    "product_code",
+    "image_url",
+    "name",
+    "price",
+    "stock",
+    "bestseller",
+    "is_active",
+  ],
   categories: ["name", "slug"],
   users: ["name", "email", "phone", "is_blocked", "created_at"],
   "custom-orders": ["title", "status", "quoted_price", "created_at"],
@@ -73,6 +89,7 @@ const filters: Record<string, string[]> = {
   "payment-methods": ["active", "inactive"],
 };
 const detailKeys = [
+  "product_code",
   "name",
   "email",
   "phone",
@@ -422,12 +439,45 @@ export function CmsModule({ section }: { section: string }) {
         },
       );
     },
-    onSuccess: async () => {
+    onSuccess: async (_result, variables) => {
       setSelected(null);
       setDeleting(null);
-      setNotice("Changes saved.");
+      setNotice(variables.remove ? "Deleted successfully." : "Changes saved.");
       await cache.invalidateQueries({ queryKey: ["cms"] });
+      if (section === "products")
+        await cache.invalidateQueries({ queryKey: ["catalog"] });
       if (section === "profile") router.refresh();
+    },
+  });
+  const activeMutation = useMutation({
+    mutationFn: (record: CmsRow) => {
+      const payload = new FormData();
+      payload.set(
+        "data",
+        JSON.stringify({
+          name: record.name,
+          category_id: record.category_id,
+          description: record.description,
+          tags: record.tags,
+          bestseller: record.bestseller,
+          stock: record.stock,
+          price: record.price,
+          is_active: !record.is_active,
+          updated_at: record.updated_at,
+        }),
+      );
+      return cmsApi(`products/${record.id}`, {
+        method: "PATCH",
+        body: payload,
+      });
+    },
+    onMutate: () => setNotice(""),
+    onSuccess: async (_result, record) => {
+      setNotice(record.is_active ? "Product disabled." : "Product activated.");
+      await Promise.all([
+        cache.invalidateQueries({ queryKey: ["cms"] }),
+        cache.invalidateQueries({ queryKey: ["catalog"] }),
+      ]);
     },
   });
   const editable = (row: CmsRow) =>
@@ -445,6 +495,77 @@ export function CmsModule({ section }: { section: string }) {
     setSelected({ row: record, mode });
   };
   const title = labels[section];
+  const renderActions = (record: CmsRow) => (
+    <div className="flex flex-wrap gap-2">
+      <Button
+        variant="outline"
+        className="h-11 flex-1 px-3 md:h-9 md:flex-none"
+        onClick={() => open(record, "view")}
+      >
+        View
+      </Button>
+      {editable(record) && (
+        <Button
+          variant="ghost"
+          className="h-11 flex-1 px-3 md:h-9 md:flex-none"
+          aria-label={
+            section === "users"
+              ? undefined
+              : `Edit ${String(record.name ?? record.order_number ?? title)}`
+          }
+          title={section === "users" ? undefined : "Edit"}
+          onClick={() => open(record, "edit")}
+        >
+          {section === "users" ? (
+            record.is_blocked ? (
+              "Unblock"
+            ) : (
+              "Block"
+            )
+          ) : (
+            <>
+              <Pencil aria-hidden="true" className="size-4" />
+              Edit
+            </>
+          )}
+        </Button>
+      )}
+      {section === "products" && (
+        <Button
+          variant="ghost"
+          className="h-11 flex-1 px-3 md:h-9 md:flex-none"
+          disabled={activeMutation.isPending}
+          aria-label={`${record.is_active ? "Disable" : "Activate"} ${String(record.name)}`}
+          aria-pressed={Boolean(record.is_active)}
+          title={record.is_active ? "Disable product" : "Activate product"}
+          onClick={() => activeMutation.mutate(record)}
+        >
+          {record.is_active ? (
+            <ToggleRight aria-hidden="true" className="size-5 text-green-700" />
+          ) : (
+            <ToggleLeft
+              aria-hidden="true"
+              className="size-5 text-muted-foreground"
+            />
+          )}
+          {record.is_active ? "Active" : "Disabled"}
+        </Button>
+      )}
+      {section === "categories" && (
+        <Button
+          variant="ghost"
+          className="h-11 flex-1 px-3 text-red-700 md:h-9 md:flex-none"
+          onClick={() => {
+            mutation.reset();
+            setDeleting(record);
+          }}
+        >
+          <Trash2 aria-hidden="true" className="size-4" />
+          Delete
+        </Button>
+      )}
+    </div>
+  );
   return (
     <>
       <p className="mb-8 text-xs text-muted-foreground">CMS / {title}</p>
@@ -456,7 +577,7 @@ export function CmsModule({ section }: { section: string }) {
           </p>
         </div>
         {listing && (
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button
               variant="outline"
               disabled={list.isFetching}
@@ -481,6 +602,11 @@ export function CmsModule({ section }: { section: string }) {
           </div>
         )}
       </div>
+      {section === "products" && activeMutation.error && (
+        <div role="alert" className="my-4 text-sm text-red-700">
+          {activeMutation.error.message} Reload the list before retrying.
+        </div>
+      )}
       {notice && (
         <p
           role="status"
@@ -518,10 +644,10 @@ export function CmsModule({ section }: { section: string }) {
       {listing && (
         <section
           aria-label={title}
-          className="mt-8 overflow-hidden rounded-xl border bg-white"
+          className="mt-6 min-w-0 overflow-hidden rounded-xl border bg-white sm:mt-8"
         >
-          <div className="flex flex-wrap gap-3 border-b p-5">
-            <div className="relative min-w-48 flex-1">
+          <div className="flex flex-wrap gap-3 border-b p-3 sm:p-5 [&>select]:min-w-0 [&>select]:max-w-full">
+            <div className="relative min-w-0 basis-full flex-1 sm:min-w-48 sm:basis-auto">
               <Search className="absolute left-3 top-3 size-4 text-muted-foreground" />
               <Input
                 aria-label={`Search ${title}`}
@@ -639,7 +765,81 @@ export function CmsModule({ section }: { section: string }) {
           )}
           {list.data && (
             <>
-              <div className="overflow-x-auto">
+              {section === "products" && list.data.rows.length > 0 && (
+                <ul
+                  aria-label="Products"
+                  className="grid gap-4 p-3 sm:grid-cols-2 sm:p-4 md:hidden"
+                >
+                  {list.data.rows.map((record) => (
+                    <li
+                      key={record.id}
+                      className="min-w-0 rounded-2xl border bg-white p-4 shadow-sm"
+                    >
+                      <div className="flex items-start gap-3">
+                        {typeof record.image_url === "string" &&
+                        record.image_url ? (
+                          <Image
+                            src={record.image_url}
+                            alt={String(record.name ?? "Product")}
+                            width={88}
+                            height={88}
+                            unoptimized
+                            className="size-22 shrink-0 rounded-xl bg-muted object-cover"
+                          />
+                        ) : (
+                          <div className="flex size-22 shrink-0 items-center justify-center rounded-xl bg-muted text-xs text-muted-foreground">
+                            No image
+                          </div>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <p className="break-all font-mono text-[11px] text-muted-foreground">
+                            {display(record.product_code)}
+                          </p>
+                          <h2 className="mt-1 break-words text-base font-semibold">
+                            {String(record.name)}
+                          </h2>
+                          <span
+                            className={`mt-2 inline-block rounded-full px-2 py-1 text-xs font-medium ${record.is_active ? "bg-green-50 text-green-800" : "bg-muted text-muted-foreground"}`}
+                          >
+                            {record.is_active ? "Active" : "Disabled"}
+                          </span>
+                        </div>
+                      </div>
+                      <dl className="my-4 grid grid-cols-2 gap-3 rounded-xl bg-[#f7f6f9] p-3 text-sm">
+                        <div className="min-w-0">
+                          <dt className="text-xs text-muted-foreground">
+                            Price
+                          </dt>
+                          <dd className="mt-1 break-words font-semibold">
+                            {display(record.price, "price")}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-xs text-muted-foreground">
+                            Stock
+                          </dt>
+                          <dd className="mt-1 font-semibold">
+                            {display(record.stock)} available
+                          </dd>
+                        </div>
+                      </dl>
+                      {record.bestseller && (
+                        <p className="mb-3 text-xs font-medium text-[#6c4c85]">
+                          Bestseller
+                        </p>
+                      )}
+                      {renderActions(record)}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <div
+                className={
+                  section === "products"
+                    ? "hidden overflow-x-auto md:block"
+                    : "overflow-x-auto"
+                }
+              >
                 <table className="w-full text-left text-sm">
                   <thead className="bg-[#faf9fc] text-xs text-muted-foreground">
                     <tr>
@@ -649,7 +849,11 @@ export function CmsModule({ section }: { section: string }) {
                           className="whitespace-nowrap px-5 py-4 font-medium"
                           scope="col"
                         >
-                          {label(key)}
+                          {section === "products" && key === "product_code"
+                            ? "Product ID"
+                            : key === "image_url"
+                              ? "Image"
+                              : label(key)}
                         </th>
                       ))}
                       <th className="px-5 py-4" scope="col">
@@ -665,45 +869,33 @@ export function CmsModule({ section }: { section: string }) {
                             key={key}
                             className={`max-w-72 px-5 py-4 ${key === "status" ? "whitespace-nowrap" : "break-words"}`}
                           >
-                            {display(record[key], key)}
+                            {section === "products" && key === "image_url" ? (
+                              typeof record.image_url === "string" &&
+                              record.image_url ? (
+                                <Image
+                                  src={record.image_url}
+                                  alt={String(record.name ?? "Product")}
+                                  width={48}
+                                  height={48}
+                                  unoptimized
+                                  className="size-12 min-w-12 rounded-lg object-cover"
+                                />
+                              ) : (
+                                <span className="text-xs text-muted-foreground">
+                                  No image
+                                </span>
+                              )
+                            ) : section === "products" &&
+                              key === "product_code" ? (
+                              <span className="block max-w-40 break-all font-mono text-xs text-muted-foreground">
+                                {display(record.product_code, key)}
+                              </span>
+                            ) : (
+                              display(record[key], key)
+                            )}
                           </td>
                         ))}
-                        <td className="px-5 py-4">
-                          <div className="flex gap-1">
-                            <Button
-                              variant="outline"
-                              className="h-9 px-3"
-                              onClick={() => open(record, "view")}
-                            >
-                              View
-                            </Button>
-                            {editable(record) && (
-                              <Button
-                                variant="ghost"
-                                className="h-9 px-3"
-                                onClick={() => open(record, "edit")}
-                              >
-                                {section === "users"
-                                  ? record.is_blocked
-                                    ? "Unblock"
-                                    : "Block"
-                                  : "Manage"}
-                              </Button>
-                            )}
-                            {section === "categories" && (
-                              <Button
-                                variant="ghost"
-                                className="h-9 px-3 text-red-700"
-                                onClick={() => {
-                                  mutation.reset();
-                                  setDeleting(record);
-                                }}
-                              >
-                                Delete
-                              </Button>
-                            )}
-                          </div>
-                        </td>
+                        <td className="px-5 py-4">{renderActions(record)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -728,7 +920,7 @@ export function CmsModule({ section }: { section: string }) {
                   {list.data.total.toLocaleString()} records · page {page} of{" "}
                   {Math.max(1, Math.ceil(list.data.total / 20))}
                 </span>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Button
                     className="h-9 px-3"
                     variant="outline"
@@ -768,7 +960,7 @@ export function CmsModule({ section }: { section: string }) {
           <DialogTitle className="text-xl font-semibold">
             {selected?.mode === "edit"
               ? selected.row
-                ? "Manage"
+                ? "Edit"
                 : "Add"
               : "View"}{" "}
             {section === "users" ? "customer" : title.toLowerCase()}
@@ -839,8 +1031,9 @@ export function CmsModule({ section }: { section: string }) {
             Delete category?
           </AlertDialogTitle>
           <AlertDialogDescription className="mt-3 text-sm text-muted-foreground">
-            {String(deleting?.name || "This category")} will be deleted
-            permanently. Categories assigned to products cannot be deleted.
+            {String(deleting?.name || "This record")} will be deleted
+            permanently.
+            {" Categories assigned to products cannot be deleted."}
           </AlertDialogDescription>
           {mutation.error && (
             <p role="alert" className="mt-4 text-sm text-red-700">

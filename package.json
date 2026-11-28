@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "test:cms": "bun test test/cms-validation.test.ts test/cms-media.test.mjs && node --test test/cms.database.test.mjs",
+    "test:auth": "bun test test/auth-validation.test.ts test/auth-api.test.mjs && bun test test/customer-photo.test.mjs && node --test test/customer-signup.database.test.mjs",
+    "test:catalog": "bun test test/catalog.test.mjs test/product-url.test.ts",
+    "test:cms": "bun test test/cms-validation.test.ts test/cms-media.test.mjs && node --test test/cms.database.test.mjs test/product-code-migration.test.mjs",
     "test:cms:http": "node test/cms.integration.mjs",
     "db:types": "node scripts/generate-cms-types.mjs",
     "dev": "next dev",

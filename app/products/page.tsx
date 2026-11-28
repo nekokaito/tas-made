@@ -4,20 +4,32 @@ import { useState } from "react";
 import { Search } from "lucide-react";
 
 import ProductGrid from "@/components/products/product-grid";
+import CatalogState from "@/components/products/catalog-state";
 import { useCatalog } from "@/lib/use-catalog";
 
 export default function ProductsPage() {
-  const { data } = useCatalog();
+  const catalog = useCatalog();
+  const { data } = catalog;
   const products = data?.products ?? [];
-  const [activeCategory, setActiveCategory] = useState("Popular");
+  const [activeCategory, setActiveCategory] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
 
-  const categories = ["Popular", "Vegan", "Natural", "Dermatologi"];
+  const categories = Array.from(
+    new Map(
+      products.flatMap((product) =>
+        product.category
+          ? [[product.category.id, product.category] as const]
+          : [],
+      ),
+    ).values(),
+  ).sort((a, b) => a.name.localeCompare(b.name));
   const query = searchQuery.trim().toLowerCase();
   const filteredProducts = products.filter(
     (product) =>
-      product.name.toLowerCase().includes(query) ||
-      product.description?.toLowerCase().includes(query),
+      (!activeCategory || product.categoryId === activeCategory) &&
+      (product.name.toLowerCase().includes(query) ||
+        product.description?.toLowerCase().includes(query) ||
+        product.tags?.some((tag) => tag.toLowerCase().includes(query))),
   );
 
   return (
@@ -41,32 +53,40 @@ export default function ProductsPage() {
         {/* Category Tabs */}
         <div className="px-4 md:px-8 py-4 md:py-6">
           <div className="flex gap-6 md:gap-8 overflow-x-auto pb-2">
-            {categories.map((category) => (
-              <button
-                key={category}
-                onClick={() => setActiveCategory(category)}
-                className={`whitespace-nowrap pb-2 text-sm md:text-base font-medium transition-colors ${
-                  activeCategory === category
-                    ? "text-foreground border-b-2 border-primary"
-                    : "text-muted-foreground"
-                }`}
-              >
-                {category}
-              </button>
-            ))}
+            {[{ id: "", name: "All products" }, ...categories].map(
+              (category) => (
+                <button
+                  key={category.id}
+                  onClick={() => setActiveCategory(category.id)}
+                  aria-pressed={activeCategory === category.id}
+                  className={`whitespace-nowrap pb-2 text-sm md:text-base font-medium transition-colors ${
+                    activeCategory === category.id
+                      ? "text-foreground border-b-2 border-primary"
+                      : "text-muted-foreground"
+                  }`}
+                >
+                  {category.name}
+                </button>
+              ),
+            )}
           </div>
         </div>
 
-        {filteredProducts.length > 0 ? (
-          <ProductGrid products={filteredProducts} />
-        ) : (
-          <p
-            className="px-4 py-8 text-center text-muted-foreground md:px-8"
-            role="status"
-          >
-            No products found for &quot;{searchQuery.trim()}&quot;.
-          </p>
-        )}
+        <CatalogState
+          query={catalog}
+          emptyMessage="No products are available yet."
+        >
+          {filteredProducts.length > 0 ? (
+            <ProductGrid products={filteredProducts} />
+          ) : (
+            <p
+              className="px-4 py-8 text-center text-muted-foreground md:px-8"
+              role="status"
+            >
+              No products match your search or category.
+            </p>
+          )}
+        </CatalogState>
       </main>
     </div>
   );

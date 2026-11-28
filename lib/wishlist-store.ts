@@ -2,9 +2,9 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
 type WishlistStore = {
-  favoriteIds: number[];
-  toggleFavorite: (productId: number) => void;
-  removeFavorite: (productId: number) => void;
+  favoriteIds: string[];
+  toggleFavorite: (productId: string) => void;
+  removeFavorite: (productId: string) => void;
 };
 
 export const selectWishlistCount = (state: WishlistStore) =>
@@ -29,7 +29,9 @@ export const useWishlistStore = create<WishlistStore>()(
     }),
     {
       name: "tas-made-wishlist",
-      version: 1,
+      version: 2,
+      // Discard references to the removed numeric demo catalog.
+      migrate: () => ({ favoriteIds: [] }),
 
       storage: createJSONStorage(() => {
         if (typeof window === "undefined") {

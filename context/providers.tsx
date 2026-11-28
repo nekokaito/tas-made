@@ -6,23 +6,15 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useCartStore } from "@/lib/cart-store";
 import { useWishlistStore } from "@/lib/wishlist-store";
-import type { Catalog } from "@/lib/use-catalog";
+import { isProductPath } from "@/lib/product-url";
 
-export function Providers({
-  children,
-  initialCatalog,
-}: {
-  children: React.ReactNode;
-  initialCatalog: Catalog;
-}) {
-  const [queryClient] = useState(() => {
-    const client = new QueryClient();
-    client.setQueryData(["catalog"], initialCatalog);
-    return client;
-  });
+export function Providers({ children }: { children: React.ReactNode }) {
+  const [queryClient] = useState(() => new QueryClient());
   const pathname = usePathname();
   const hideNavPaths =
-    pathname.startsWith("/product/") ||
+    pathname === "/login" ||
+    pathname === "/signup" ||
+    isProductPath(pathname) ||
     pathname === "/cms" ||
     pathname.startsWith("/cms/");
   useEffect(() => {

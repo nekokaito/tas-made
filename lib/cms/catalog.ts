@@ -1,53 +1,58 @@
 import "server-only";
-import { createHash, randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import path from "node:path";
-import seed from "@/test/product";
-import { productSchema } from "./product-schema";
+import { createHash } from "node:crypto";
+import { createClient } from "@supabase/supabase-js";
+import { getSupabaseConfig } from "@/lib/supabase/config";
+import type { Database } from "@/types/database";
 import type { Product } from "@/types/product";
 
-const directory = process.env.CMS_DATA_DIR || path.join(process.cwd(), "data");
-const filename = path.join(directory, "products.json");
-export function snapshot(products: Product[]) {
+export async function readCatalog() {
+  const { url, publishableKey } = getSupabaseConfig();
+  // Public browsing always uses anonymous RLS, including for signed-in admins.
+  const client = createClient<Database>(url, publishableKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+    global: {
+      fetch: (input, init) => fetch(input, { ...init, cache: "no-store" }),
+    },
+  });
+  const products: Product[] = [];
+  const pageSize = 500;
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await client
+      .from("products")
+      .select(
+        "id,product_code,name,slug,price,image_url,description,tags,bestseller,stock,category_id,categories(id,name,slug)",
+      )
+      .eq("is_active", true)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: true })
+      .range(offset, offset + pageSize - 1);
+    if (error) throw new Error("Unable to load the catalog.", { cause: error });
+    for (const row of data) {
+      products.push({
+        id: row.id,
+        productCode: row.product_code,
+        name: row.name,
+        slug: row.slug,
+        price: Number(row.price),
+        image: row.image_url,
+        description: row.description,
+        tags: row.tags,
+        isBestSeller: row.bestseller,
+        stock: row.stock,
+        categoryId: row.category_id,
+        category: row.categories ?? undefined,
+      });
+    }
+    if (data.length < pageSize) break;
+  }
   return {
     products,
     revision: createHash("sha256")
       .update(JSON.stringify(products))
       .digest("hex"),
   };
-}
-export async function readCatalog() {
-  try {
-    const parsed = productSchema
-      .array()
-      .parse(JSON.parse(await readFile(filename, "utf8")));
-    return snapshot(parsed);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT")
-      return snapshot(seed);
-    throw error;
-  }
-}
-const state = globalThis as typeof globalThis & {
-  catalogWrite?: Promise<unknown>;
-};
-export function mutateCatalog(id: number, revision: string, product?: Product) {
-  const operation = (state.catalogWrite || Promise.resolve())
-    .catch(() => {})
-    .then(async () => {
-      const current = await readCatalog();
-      if (current.revision !== revision) throw new Error("CONFLICT");
-      if (!current.products.some((item) => item.id === id))
-        throw new Error("NOT_FOUND");
-      const products = product
-        ? current.products.map((item) => (item.id === id ? product : item))
-        : current.products.filter((item) => item.id !== id);
-      await mkdir(directory, { recursive: true });
-      const temporary = path.join(directory, `products-${randomUUID()}.tmp`);
-      await writeFile(temporary, JSON.stringify(products, null, 2), "utf8");
-      await rename(temporary, filename);
-      return snapshot(products);
-    });
-  state.catalogWrite = operation;
-  return operation;
 }

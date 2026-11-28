@@ -1,12 +1,14 @@
 "use client";
 import ProductGrid from "@/components/products/product-grid";
+import CatalogState from "@/components/products/catalog-state";
 import { useCatalog } from "@/lib/use-catalog";
 import styles from "./home.module.css";
 
 export default function NewArrivals() {
-  const { data } = useCatalog();
+  const catalog = useCatalog();
+  const { data } = catalog;
   const products = data?.products ?? [];
-  const latestProducts = products.slice(-4).reverse();
+  const latestProducts = products.slice(0, 4);
 
   return (
     <section
@@ -21,7 +23,12 @@ export default function NewArrivals() {
         </div>
       </div>
       <div className="-mx-4 md:-mx-8">
-        <ProductGrid products={latestProducts} />
+        <CatalogState
+          query={catalog}
+          emptyMessage="New products are coming soon."
+        >
+          <ProductGrid products={latestProducts} />
+        </CatalogState>
       </div>
     </section>
   );

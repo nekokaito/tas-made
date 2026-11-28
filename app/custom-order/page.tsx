@@ -1,10 +1,13 @@
 "use client";
 
+import { productHref } from "@/lib/product-url";
+
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, ImagePlus, PackageOpen } from "lucide-react";
 import { useCatalog } from "@/lib/use-catalog";
+import CatalogState from "@/components/products/catalog-state";
 import { useCartStore } from "@/lib/cart-store";
 import type { Product } from "@/types/product";
 import {
@@ -58,7 +61,7 @@ function productFromCustomOrder(
     (product) => product.id === order.referenceProductId,
   );
   return {
-    id: -parseInt(order.id.replaceAll("-", "").slice(0, 12), 16),
+    id: `custom:${order.id}`,
     customOrderId: order.id,
     name: order.title,
     price: order.quotedPrice ?? 0,
@@ -68,7 +71,8 @@ function productFromCustomOrder(
 }
 
 export default function CustomOrderPage() {
-  const { data } = useCatalog();
+  const catalog = useCatalog();
+  const { data } = catalog;
   const products = data?.products ?? [];
   const [orders, setOrders] = useState<CustomOrder[]>([]);
   const [loading, setLoading] = useState(true);
@@ -111,9 +115,7 @@ export default function CustomOrderPage() {
       description: description.trim(),
       customerName: customerName.trim(),
       contact: contact.trim(),
-      referenceProductId: referenceProductId
-        ? Number(referenceProductId)
-        : null,
+      referenceProductId: referenceProductId || null,
       photo,
       status: "pending",
       quotedPrice: null,
@@ -309,6 +311,7 @@ export default function CustomOrderPage() {
                 </label>
                 <select
                   id="reference-product"
+                  disabled={catalog.isPending || catalog.isError}
                   value={referenceProductId}
                   onChange={(event) =>
                     setReferenceProductId(event.target.value)
@@ -321,6 +324,7 @@ export default function CustomOrderPage() {
                     </option>
                   ))}
                 </select>
+                <CatalogState query={catalog} />
               </div>
               <div className={styles.field}>
                 <label htmlFor="reference-photo">
@@ -433,7 +437,7 @@ export default function CustomOrderPage() {
                 <h3>Reference product</h3>
                 {referenceProduct ? (
                   <Link
-                    href={`/product/${referenceProduct.id}`}
+                    href={productHref(referenceProduct)}
                     className={styles.productLink}
                   >
                     <Image

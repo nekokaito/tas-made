@@ -465,6 +465,7 @@ export type Database = {
           is_active: boolean;
           created_at: string;
           updated_at: string;
+          product_code: string;
         };
         Insert: {
           id?: string;
@@ -482,6 +483,7 @@ export type Database = {
           is_active?: boolean;
           created_at?: string;
           updated_at?: string;
+          product_code?: string;
         };
         Update: Partial<Database["public"]["Tables"]["products"]["Insert"]>;
         Relationships: [
@@ -641,6 +643,14 @@ export type Database = {
           p_reason: string | null;
         };
         Returns: undefined;
+      };
+      customer_save_photo: {
+        Args: {
+          p_image_url: string | null;
+          p_public_id: string | null;
+          p_expected: string | null;
+        };
+        Returns: string;
       };
     };
     Enums: { [_ in never]: never };

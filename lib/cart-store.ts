@@ -11,8 +11,8 @@ type CartStore = {
   items: CartItem[];
   addItem: (product: Product) => void;
   addCustomOrderItem: (product: Product) => void;
-  changeQuantity: (productId: number, amount: number) => void;
-  removeItem: (productId: number) => void;
+  changeQuantity: (productId: string, amount: number) => void;
+  removeItem: (productId: string) => void;
 };
 
 export const selectCartItemCount = (state: CartStore) =>
@@ -34,6 +34,11 @@ export const useCartStore = create<CartStore>()(
           const existing = state.items.find(
             (item) => item.product.id === product.id,
           );
+          if (
+            product.stock !== undefined &&
+            (existing?.quantity ?? 0) >= product.stock
+          )
+            return state;
 
           return {
             items: existing
@@ -76,7 +81,9 @@ export const useCartStore = create<CartStore>()(
     }),
     {
       name: "tas-made-bag",
-      version: 1,
+      version: 2,
+      // Numeric demo IDs cannot be matched safely to CMS UUIDs.
+      migrate: () => ({ items: [] }),
 
       storage: createJSONStorage(() => {
         if (typeof window === "undefined") {

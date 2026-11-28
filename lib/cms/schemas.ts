@@ -11,6 +11,8 @@ export const money = z
   );
 const name = z.string().trim().min(1).max(160);
 const note = z.string().trim().max(5000).default("");
+export const PRODUCT_NAME_MAX_LENGTH = 28;
+export const PRODUCT_DESCRIPTION_MAX_LENGTH = 124;
 export const uuid = z.string().uuid();
 export const categoryInput = z
   .object({
@@ -25,9 +27,19 @@ export const categoryInput = z
   .strict();
 export const productInput = z
   .object({
-    name,
+    name: name.max(
+      PRODUCT_NAME_MAX_LENGTH,
+      "Product name must be 28 characters or fewer.",
+    ),
     category_id: uuid,
-    description: note,
+    description: z
+      .string()
+      .trim()
+      .max(
+        PRODUCT_DESCRIPTION_MAX_LENGTH,
+        "Product description must be 124 characters or fewer.",
+      )
+      .default(""),
     tags: z
       .array(z.string().trim().min(1).max(40))
       .max(20)

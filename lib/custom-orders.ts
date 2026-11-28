@@ -8,7 +8,7 @@ export type CustomOrder = {
   description: string;
   customerName: string;
   contact: string;
-  referenceProductId: number | null;
+  referenceProductId: string | null;
   photo: Blob | null;
   status: CustomOrderStatus;
   quotedPrice: number | null;

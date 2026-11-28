@@ -1,5 +1,7 @@
 "use client";
 
+import { productHref } from "@/lib/product-url";
+
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -18,7 +20,7 @@ import {
 import styles from "./bag.module.css";
 
 const formatPrice = (amount: number) =>
-  new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(
+  new Intl.NumberFormat("en-BD", { style: "currency", currency: "BDT" }).format(
     amount,
   );
 
@@ -82,7 +84,7 @@ export default function BagPage() {
                       href={
                         product.customOrderId
                           ? "/custom-order"
-                          : `/product/${product.id}`
+                          : productHref(product)
                       }
                       className={styles.imageLink}
                       aria-label={`View ${product.name}`}
@@ -107,7 +109,7 @@ export default function BagPage() {
                             href={
                               product.customOrderId
                                 ? "/custom-order"
-                                : `/product/${product.id}`
+                                : productHref(product)
                             }
                             className={styles.productName}
                           >

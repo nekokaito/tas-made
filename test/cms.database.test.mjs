@@ -79,6 +79,82 @@ after(async () => {
   await db?.close();
 });
 
+test("existing product edit flow toggles active state and preserves product data", async () => {
+  const original = (
+    await db.query(
+      "select *,updated_at::text expected from public.products where id=$1",
+      [product],
+    )
+  ).rows[0];
+  const data = (active) => JSON.stringify({ ...original, is_active: active });
+  await assert.rejects(
+    actor(customer, "select public.cms_save_product($1,$2,$3::jsonb)", [
+      product,
+      original.expected,
+      data(false),
+    ]),
+    { code: "42501" },
+  );
+  await assert.rejects(
+    db.transaction(async (tx) => {
+      await tx.exec("set local role anon");
+      await tx.query("select public.cms_save_product($1,$2,$3::jsonb)", [
+        product,
+        original.expected,
+        data(false),
+      ]);
+    }),
+    { code: "42501" },
+  );
+  await assert.rejects(
+    adminCall("select public.cms_save_product($1,$2,$3::jsonb)", [
+      product,
+      "2000-01-01T00:00:00Z",
+      data(false),
+    ]),
+    { code: "40001" },
+  );
+  await adminCall("select public.cms_save_product($1,$2,$3::jsonb)", [
+    product,
+    original.expected,
+    data(false),
+  ]);
+  const disabled = (
+    await db.query(
+      "select *,updated_at::text expected from public.products where id=$1",
+      [product],
+    )
+  ).rows[0];
+  assert.equal(disabled.is_active, false);
+  for (const key of [
+    "id",
+    "product_code",
+    "image_public_id",
+    "name",
+    "price",
+    "stock",
+  ])
+    assert.equal(disabled[key], original[key]);
+  const visible = await db.transaction(async (tx) => {
+    await tx.exec("set local role anon");
+    return tx.query("select id from public.products where id=$1", [product]);
+  });
+  assert.equal(visible.rows.length, 0);
+  await adminCall("select public.cms_save_product($1,$2,$3::jsonb)", [
+    product,
+    disabled.expected,
+    data(true),
+  ]);
+  assert.equal(
+    (
+      await db.query("select is_active from public.products where id=$1", [
+        product,
+      ])
+    ).rows[0].is_active,
+    true,
+  );
+});
+
 test("migration enables RLS on all 14 application tables", async () => {
   const { rows } = await db.query(
     "select relname,relrowsecurity from pg_class where relnamespace='public'::regnamespace and relkind='r'",
@@ -185,6 +261,84 @@ test("customer blocking requires reason and affects existing sessions", async ()
     true,
   );
 });
+test("product text limits apply to database writes", async () => {
+  const original = (
+    await db.query("select name,description from public.products where id=$1", [
+      product,
+    ])
+  ).rows[0];
+  await db.query(
+    "update public.products set name=$2,description=$3 where id=$1",
+    [product, "n".repeat(28), "d".repeat(124)],
+  );
+  await assert.rejects(
+    db.query("update public.products set name=$2 where id=$1", [
+      product,
+      "n".repeat(29),
+    ]),
+    { code: "23514" },
+  );
+  await assert.rejects(
+    db.query("update public.products set description=$2 where id=$1", [
+      product,
+      "d".repeat(125),
+    ]),
+    { code: "23514" },
+  );
+  await db.query(
+    "update public.products set name=$2,description=$3 where id=$1",
+    [product, original.name, original.description],
+  );
+});
+
+test("database generates unique immutable product codes without replacing UUIDs", async () => {
+  const initial = (
+    await db.query("select id,product_code from public.products where id=$1", [
+      product,
+    ])
+  ).rows[0];
+  assert.equal(initial.id, product);
+  assert.equal(initial.product_code, "TAS-PR001");
+  const insert = () =>
+    db.query(
+      `insert into public.products(category_id,created_by,name,slug,image_url,image_public_id,price)
+    values($1,$2,'Code test',gen_random_uuid()::text,'https://example.invalid/code.webp','code-test',100)
+    returning id,product_code`,
+      [category, admin],
+    );
+  const first = (await insert()).rows[0];
+  const second = (await insert()).rows[0];
+  assert.match(first.product_code, /^TAS-PR[0-9]{3,}$/);
+  assert.equal(
+    Number(second.product_code.slice(6)),
+    Number(first.product_code.slice(6)) + 1,
+  );
+  await assert.rejects(
+    db.query(
+      "update public.products set product_code='TAS-PR999' where id=$1",
+      [product],
+    ),
+    { code: "23514" },
+  );
+  await assert.rejects(
+    db.query(
+      `insert into public.products(category_id,created_by,name,slug,image_url,image_public_id,price,product_code)
+    values($1,$2,'Duplicate',gen_random_uuid()::text,'https://example.invalid/code.webp','code-test',100,$3)`,
+      [category, admin, initial.product_code],
+    ),
+    { code: "23505" },
+  );
+  await assert.rejects(actor(customer, "select private.next_product_code()"), {
+    code: "42501",
+  });
+  await db.query("select setval('private.product_code_seq',999,true)");
+  const overflow = (await insert()).rows[0];
+  assert.equal(overflow.product_code, "TAS-PR1000");
+  await db.query("delete from public.products where id=any($1::uuid[])", [
+    [first.id, second.id, overflow.id],
+  ]);
+});
+
 test("product stock and category integrity are enforced", async () => {
   await assert.rejects(
     db.query("update public.products set stock=-1 where id=$1", [product]),

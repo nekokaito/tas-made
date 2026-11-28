@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   productInput,
+  categoryInput,
   paymentInput,
   quoteInput,
   blockInput,
@@ -17,6 +18,29 @@ const product = {
   bestseller: false,
   is_active: true,
 };
+test("product text accepts the exact limits and rejects longer input", () => {
+  assert.equal(
+    productInput.safeParse({
+      ...product,
+      name: "n".repeat(28),
+      description: "d".repeat(124),
+    }).success,
+    true,
+  );
+  assert.equal(
+    productInput.safeParse({ ...product, name: "n".repeat(29) }).success,
+    false,
+  );
+  assert.equal(
+    productInput.safeParse({ ...product, description: "d".repeat(125) })
+      .success,
+    false,
+  );
+  assert.equal(
+    categoryInput.safeParse({ name: "n".repeat(29), slug: "category" }).success,
+    true,
+  );
+});
 test("product validation rejects invalid stock and precision, and normalizes tags", () => {
   assert.deepEqual(productInput.parse(product).tags, ["gift", "Handmade"]);
   for (const change of [
@@ -25,6 +49,7 @@ test("product validation rejects invalid stock and precision, and normalizes tag
     { price: -1 },
     { price: 1.001 },
     { created_by: "spoof" },
+    { product_code: "TAS-PR999" },
     { image_public_id: "spoof" },
   ]) {
     assert.equal(

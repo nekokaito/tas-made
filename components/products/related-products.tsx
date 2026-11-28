@@ -1,5 +1,7 @@
 "use client";
 
+import { productHref } from "@/lib/product-url";
+
 import { useState, useRef, useLayoutEffect, useEffect } from "react";
 import { flushSync } from "react-dom";
 import { ArrowLeft, ArrowRight } from "lucide-react";
@@ -9,7 +11,7 @@ import gsap from "gsap";
 import { useProductStore } from "@/lib/product-store";
 import { useCatalog } from "@/lib/use-catalog";
 
-export default function RelatedProducts({ productId }: { productId: number }) {
+export default function RelatedProducts({ productId }: { productId: string }) {
   const { data } = useCatalog();
   const products = data?.products ?? [];
   const [startIndex, setStartIndex] = useState(0);
@@ -165,7 +167,7 @@ export default function RelatedProducts({ productId }: { productId: number }) {
               return (
                 <Link
                   key={stableKey}
-                  href={`/product/${product.id}`}
+                  href={productHref(product)}
                   onClick={() => setProduct(product)}
                   className="group relative block h-full min-h-40 min-w-0 w-[calc((100%-0.75rem)/2)] lg:w-[calc((100%-1rem)/2)] shrink-0 overflow-hidden rounded-4xl bg-card shadow-sm transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:aspect-[4/5] lg:aspect-auto"
                 >

@@ -1,5 +1,7 @@
 "use client";
 
+import { productHref } from "@/lib/product-url";
+
 import Link from "next/link";
 import Image from "next/image";
 import { useProductStore } from "@/lib/product-store";
@@ -15,7 +17,7 @@ export default function ProductGrid({ products }: ProductGridProps) {
         {products.map((product) => (
           <Link
             key={product.id}
-            href={`/product/${product.id}`}
+            href={productHref(product)}
             className="group min-w-0"
             onClick={() => setProduct(product)}
           >

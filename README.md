@@ -8,6 +8,63 @@ customer blocking, custom quotations, orders, payment verification, receiving
 accounts, persisted notification history, an admin profile, and dashboard analytics.
 There is no public admin registration or shared `CMS_PASSWORD` login.
 
+## Customer accounts
+
+Customer pages are `/login`, `/signup`, and `/profile`. The header and mobile
+account links open `/profile`, which redirects guests to login. The pages use the
+storefront's pink/lavender palette, Loubag typography and existing crochet imagery.
+Phone numbers are required during registration. Both auth pages have GSAP entrance
+and decorative animations that respect `prefers-reduced-motion`.
+
+Signed-in customers can upload/replace a profile photo on `/profile`, with a local
+preview and upload/error states. `/api/auth/photo` accepts JPEG, PNG and WebP up to
+4 MiB, checks image signatures, and uses authenticated server uploads to Cloudinary.
+The photo is cropped to 512×512. The previous photo stays until the database save
+succeeds; owned orphan assets are cleaned up safely and cleanup failures logged
+for retry. Blocked customers/admins cannot use this customer upload endpoint.
+Apply `20261128130000_customer_photo_phone.sql` after the signup migration to
+require phone numbers in new registrations and enable restricted self-service
+photo updates. Existing customer records are preserved. No remote migration or
+Cloudinary upload is performed by local tests.
+
+- `/api/auth/signup` validates registration details and calls Supabase Auth.
+  Passwords are handled by Supabase, never stored in application profile tables.
+- `/api/auth/session` handles customer login, current-account reads and logout.
+  Server checks and existing RLS require a customer profile and reject blocked
+  customers and admin identities at the customer portal.
+- `/auth/callback` exchanges a confirmation code or email token for a cookie
+  session, verifies customer membership and redirects to `/profile`.
+
+Before using customer registration:
+
+1. Review and apply `20261128120000_customer_signup.sql` after the existing
+   migrations. It creates a customer profile transactionally for new Auth users
+   registered with the customer-signup marker. It never creates admins or trusts
+   metadata for roles/blocking. Existing trusted admin provisioning is unchanged.
+   This migration has not been applied to a remote database by the implementation.
+2. Enable Email/password sign-in and public signups in Supabase Auth. Configure
+   your Site URL and allow the exact `/auth/callback` URL for local development
+   and production, e.g. `http://localhost:3000/auth/callback` locally.
+3. Keep email confirmation enabled for production and configure SMTP/delivery
+   as needed. The default confirmation URL supports the PKCE callback. For a
+   direct server-verifiable email template, use
+   `{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=email` as the confirmation
+   link. The callback accepts this format too. Never put tokens in logs.
+
+See [Supabase email/password authentication](https://supabase.com/docs/guides/auth/passwords)
+and [email templates](https://supabase.com/docs/guides/auth/auth-email-templates).
+The UI also handles projects with email confirmation disabled by signing the new
+customer in immediately. The signup password minimum is 12 characters, with a
+72-byte maximum; login accepts existing account passwords. Email provider errors,
+rate limits and invalid/expired confirmation links surface as recoverable errors.
+Supabase Auth provides provider-side throttling; configure its rate limits and
+abuse protections for your deployment. No remote accounts are used by local tests.
+
+`bun run test:auth` runs validation, mocked Auth API and local PostgreSQL/RLS tests.
+Actual email delivery and production Auth configuration still require testing in
+your configured environment. Existing local-only bags, favorites and custom request
+previews are not migrated into customer tables by this authentication feature.
+
 ### First setup
 
 1. Install dependencies with `bun install` and configure `.env.local` using
@@ -43,9 +100,27 @@ commit;
 ### Behavior and boundaries
 
 - Products have one public image, integer stock, BDT prices, categories, tags,
+  an automatically assigned product code (`TAS-PR001`, `TAS-PR002`, …),
+  names up to 28 characters and descriptions up to 124 characters,
   bestseller and active flags. Existing slugs are preserved. Uncheck **Active
-  product** to archive; the CMS never deletes product/order history. Edits use
+  product** to disable it, or use the **Active / Disabled** toggle in the table.
+  Disabled products are hidden from the storefront while their images and history
+  are preserved. The toggle uses the same update endpoint and database function
+  as the product edit form; no additional migration is required. Product DELETE
+  requests are rejected. Category deletion remains available for unused categories. Edits use
   a saved timestamp to reject stale changes. Used categories cannot be deleted.
+  Migration `20261128080000_product_text_limits.sql` enforces these text limits
+  on new/updated rows without truncating existing products. Older products over
+  the limits must be shortened when editing; review those rows before validating
+  the migration's `NOT VALID` constraints. Apply migrations through your trusted
+  process; the app does not apply them automatically.
+  Migration `20261128090000_product_codes.sql` assigns codes to existing products
+  and uses a database sequence for future products. Codes are unique and immutable,
+  continue beyond `TAS-PR999` as `TAS-PR1000`, and may contain gaps after failed
+  transactions. The CMS shows/searches these codes as product IDs; UUIDs still
+  identify records internally. Storefront links use the code and product name,
+  for example `/tas-pr001_billu`; the code resolves the product even if its name
+  changes. Legacy `/product/<uuid>` links remain supported. No existing IDs are replaced.
 - Uploads accept JPEG/PNG/WebP up to 4 MiB, are authorized on the server, and are
   decoded by Cloudinary. Product changes keep the previous image until the database
   commit. Unreferenced generated assets are cleaned up afterward; failures log a
@@ -70,10 +145,18 @@ commit;
   verified gross receipts use the selected Asia/Dhaka calendar dates (inclusive),
   defaulting to 30 days. Session counts are approximate and receipts are not net revenue.
 
-The customer storefront is deliberately unchanged. It still reads the legacy
-numeric-ID catalog in `test/product.ts` / `data/products.json`; CMS products use
-Supabase UUIDs and do **not** update that legacy catalog. Customer signup, quote
-acceptance, carts/checkout, payment submission, storefront visitor ingestion, and
+The customer storefront reads active CMS products from Supabase through
+`/api/catalog`, using anonymous RLS and the public publishable key. Favorites,
+bag items and custom request references use CMS UUIDs. Product links use the
+public product code and name (e.g. `/tas-pr001_billu`). Categories,
+Cloudinary images, prices, descriptions, tags, stock and bestseller flags come
+from the CMS; new arrivals show the newest products first. The old demo catalog
+has been removed. Existing numeric-ID demo bags/favorites are cleared once when
+the browser storage version upgrades, since they cannot be mapped to CMS UUIDs.
+Catalog failures display a retry action; an empty CMS displays an empty state.
+Catalog fetching is separate from the root layout so a database outage does not
+prevent opening the CMS login. Customer signup/login are implemented as described
+above. Quote acceptance, carts/checkout, payment submission, storefront visitor ingestion, and
 Realtime delivery must be integrated separately. Until then, customer writes to
 the new tables are denied by default. The CMS reads real records, never demo metrics.
 Future website assets are not implemented.
@@ -83,6 +166,8 @@ Future website assets are not implemented.
 ```bash
 bun run db:types   # generate types from migrations applied to an in-memory database
 bun run test:cms   # validation, mocked media failures, local PostgreSQL/RLS rules
+bun run test:catalog # public catalog against a local Data API stub
+bun run test:auth  # customer Auth API and local signup/RLS rules
 bun run lint
 bun run build
 ```
@@ -132,8 +217,9 @@ building; `NEXT_PUBLIC_` values are bundled at build time.
   `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME`. Never expose `CLOUDINARY_API_SECRET` or
   `CLOUDINARY_URL` with a `NEXT_PUBLIC_` prefix.
 
-The CMS uses these SDKs. The storefront remains on its existing catalog until a
-separate integration migrates its data contract.
+The CMS and storefront catalog use these SDKs. Catalog reads require the product
+and category public-read RLS policies from the migrations; archived products are
+excluded. Product images support the Cloudinary delivery host `res.cloudinary.com`.
 
 References: [Supabase SSR setup](https://supabase.com/docs/guides/auth/server-side/creating-a-client)
 and [Cloudinary Node.js configuration](https://cloudinary.com/documentation/node_integration).

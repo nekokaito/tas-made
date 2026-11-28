@@ -1,0 +1,365 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import gsap from "gsap";
+import Image from "next/image";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  Eye,
+  EyeOff,
+  Flower2,
+  Heart,
+  LoaderCircle,
+  MailCheck,
+  Sparkles,
+} from "lucide-react";
+import { authRequest } from "@/lib/auth/client";
+import styles from "./customer-auth.module.css";
+
+export default function CustomerAuth({
+  mode,
+  initialError = "",
+}: {
+  mode: "login" | "signup";
+  initialError?: string;
+}) {
+  const signup = mode === "signup";
+  const router = useRouter();
+  const cache = useQueryClient();
+  const form = useRef<HTMLFormElement>(null);
+  const root = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const media = gsap.matchMedia();
+    media.add("(prefers-reduced-motion: no-preference)", () => {
+      const context = gsap.context(() => {
+        const select = gsap.utils.selector(root);
+        const timeline = gsap.timeline({
+          defaults: { ease: "power2.out", duration: 0.75 },
+        });
+        timeline
+          .from(select('[data-auth="header"]'), { y: -12, autoAlpha: 0 })
+          .from(select('[data-auth="story"]'), { y: 24, autoAlpha: 0 }, "-=0.5")
+          .from(select('[data-auth="card"]'), { y: 30, autoAlpha: 0 }, "-=0.55")
+          .from(
+            select('[data-auth="bunny"]'),
+            { y: 18, scale: 0.95, autoAlpha: 0, duration: 0.9 },
+            "-=0.6",
+          );
+        gsap.to(select('[data-auth="bunny"]'), {
+          y: -8,
+          rotation: 3,
+          duration: 2.8,
+          repeat: -1,
+          yoyo: true,
+          ease: "sine.inOut",
+          delay: 1.5,
+        });
+        gsap.to(select('[data-auth="sparkle"]'), {
+          rotation: 15,
+          scale: 1.12,
+          duration: 2.2,
+          repeat: -1,
+          yoyo: true,
+          ease: "sine.inOut",
+        });
+      }, root);
+      return () => context.revert();
+    });
+    return () => media.revert();
+  }, [mode]);
+  const [showPassword, setShowPassword] = useState(false);
+  const mutation = useMutation({
+    mutationFn: (data: Record<string, FormDataEntryValue | null>) =>
+      authRequest<{ confirmationRequired?: boolean }>(
+        signup ? "signup" : "session",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(data),
+        },
+      ),
+    onSuccess: (data) => {
+      form.current?.reset();
+      cache.removeQueries({ queryKey: ["customer"] });
+      cache.removeQueries({ queryKey: ["cms"] });
+      if (!data.confirmationRequired) {
+        router.replace("/profile");
+        router.refresh();
+      }
+    },
+  });
+  const busy =
+    mutation.isPending ||
+    (mutation.isSuccess && !mutation.data?.confirmationRequired);
+  return (
+    <main ref={root} className={styles.page}>
+      <header data-auth="header" className={styles.header}>
+        <Link href="/" className={`${styles.brand} loubag-font`}>
+          tas made<span>.</span>
+        </Link>
+        <Link href="/products" className={styles.back}>
+          <ArrowLeft size={16} aria-hidden="true" /> Back to the shop
+        </Link>
+      </header>
+      <div className={styles.layout}>
+        <section
+          data-auth="story"
+          className={styles.story}
+          aria-label="Made with a little love"
+        >
+          <h1 className="loubag-font">
+            A little yarn.
+            <br />A lot of <em>love.</em>
+          </h1>
+          <p>
+            Little handmade things.
+            <br />A place to call your own.
+          </p>
+          <div className={styles.picture}>
+            <div className={styles.orbit} aria-hidden="true" />
+            <Image
+              data-auth="bunny"
+              src="/home/collection/plushie.png"
+              alt="A handmade crochet bunny with a burgundy bow"
+              width={290}
+              height={390}
+              priority
+              sizes="(max-width: 800px) 180px, 290px"
+              className={styles.bunny}
+            />
+            <span className={styles.sticker}>
+              <Heart size={14} aria-hidden="true" /> stitched with care
+            </span>
+            <Sparkles
+              data-auth="sparkle"
+              className={styles.sparkle}
+              aria-hidden="true"
+            />
+          </div>
+          <span className={styles.storyFooter}>
+            MADE SLOWLY. LOVED FOREVER.
+          </span>
+        </section>
+        <section
+          data-auth="card"
+          className={styles.card}
+          aria-labelledby="auth-title"
+        >
+          <div className={styles.tabs} aria-label="Customer account">
+            <Link href="/login" aria-current={!signup ? "page" : undefined}>
+              Log in
+            </Link>
+            <Link href="/signup" aria-current={signup ? "page" : undefined}>
+              Sign up
+            </Link>
+          </div>
+          {mutation.data?.confirmationRequired ? (
+            <div className={styles.success} role="status">
+              <MailCheck size={44} aria-hidden="true" />
+              <h2 id="auth-title" className="loubag-font">
+                A little hello
+                <br />
+                in your inbox.
+              </h2>
+              <p>
+                If your email can be registered, a confirmation link will arrive
+                shortly. Check your inbox and spam folder, then come back to log
+                in.
+              </p>
+              <p>
+                Already have an account? Use your existing password to log in.
+              </p>
+              <Link className={styles.submit} href="/login">
+                Go to login <ArrowUpRight size={18} aria-hidden="true" />
+              </Link>
+            </div>
+          ) : (
+            <>
+              <div className={styles.formHeading}>
+                <span className={styles.smallFlower}>
+                  <Flower2 size={22} aria-hidden="true" />
+                </span>
+                <h2 id="auth-title" className="loubag-font">
+                  {signup ? "Let's get cozy." : "Hello again, lovely."}
+                </h2>
+                <p>
+                  {signup
+                    ? "Make a little space for all your favorites."
+                    : "Your little corner of handmade happiness awaits."}
+                </p>
+              </div>
+              <form
+                ref={form}
+                className={styles.form}
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (busy) return;
+                  const values = new FormData(event.currentTarget);
+                  mutation.mutate({
+                    email: values.get("email"),
+                    password: values.get("password"),
+                    ...(signup
+                      ? {
+                          name: values.get("name"),
+                          phone: values.get("phone"),
+                          confirmPassword: values.get("confirmPassword"),
+                        }
+                      : {}),
+                  });
+                }}
+              >
+                <fieldset disabled={busy}>
+                  {signup && (
+                    <label htmlFor="customer-name">
+                      Your name
+                      <input
+                        id="customer-name"
+                        name="name"
+                        autoComplete="name"
+                        placeholder="What should we call you?"
+                        maxLength={160}
+                        required
+                      />
+                    </label>
+                  )}
+                  <label htmlFor="customer-email">
+                    Email address
+                    <input
+                      id="customer-email"
+                      name="email"
+                      type="email"
+                      autoComplete={signup ? "email" : "username"}
+                      placeholder="you@example.com"
+                      maxLength={254}
+                      required
+                    />
+                  </label>
+                  {signup && (
+                    <label htmlFor="customer-phone">
+                      Phone number
+                      <input
+                        id="customer-phone"
+                        name="phone"
+                        type="tel"
+                        autoComplete="tel"
+                        placeholder="Your contact number"
+                        maxLength={30}
+                        minLength={7}
+                        required
+                      />
+                    </label>
+                  )}
+                  <div className={styles.passwordField}>
+                    <label htmlFor="customer-password">Password</label>
+                    <div className={styles.passwordInput}>
+                      <input
+                        id="customer-password"
+                        name="password"
+                        type={showPassword ? "text" : "password"}
+                        autoComplete={
+                          signup ? "new-password" : "current-password"
+                        }
+                        placeholder={
+                          signup
+                            ? "Make it at least 12 characters"
+                            : "Your password"
+                        }
+                        minLength={signup ? 12 : 1}
+                        maxLength={signup ? 72 : 1024}
+                        aria-describedby={signup ? "password-hint" : undefined}
+                        required
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((value) => !value)}
+                        aria-label={
+                          showPassword ? "Hide password" : "Show password"
+                        }
+                        aria-pressed={showPassword}
+                      >
+                        {showPassword ? (
+                          <EyeOff size={18} aria-hidden="true" />
+                        ) : (
+                          <Eye size={18} aria-hidden="true" />
+                        )}
+                      </button>
+                    </div>
+                    {signup && (
+                      <p id="password-hint" className={styles.hint}>
+                        Use 12 or more characters. Never share your password.
+                      </p>
+                    )}
+                  </div>
+                  {signup && (
+                    <label htmlFor="customer-confirm-password">
+                      Confirm password
+                      <input
+                        id="customer-confirm-password"
+                        name="confirmPassword"
+                        type={showPassword ? "text" : "password"}
+                        autoComplete="new-password"
+                        maxLength={72}
+                        required
+                        placeholder="One more time, please"
+                      />
+                    </label>
+                  )}
+                  {(mutation.error ||
+                    (!mutation.isSuccess && initialError)) && (
+                    <p className={styles.error} role="alert">
+                      {mutation.error?.message || initialError}
+                    </p>
+                  )}
+                  <button
+                    type="submit"
+                    className={styles.submit}
+                    disabled={busy}
+                  >
+                    {busy ? (
+                      <>
+                        <LoaderCircle
+                          className="animate-spin"
+                          size={18}
+                          aria-hidden="true"
+                        />
+                        {signup
+                          ? "Creating your account..."
+                          : "Logging you in..."}
+                      </>
+                    ) : (
+                      <>
+                        {signup ? "Create my account" : "Log in"}
+                        <ArrowUpRight size={18} aria-hidden="true" />
+                      </>
+                    )}
+                  </button>
+                </fieldset>
+              </form>
+              {signup && (
+                <p className={styles.hint}>
+                  You can upload your profile photo after signing in.
+                </p>
+              )}
+              <p className={styles.switchPrompt}>
+                {signup
+                  ? "Already part of the little club?"
+                  : "New around here?"}{" "}
+                <Link href={signup ? "/login" : "/signup"}>
+                  {signup ? "Log in" : "Create an account"}
+                </Link>
+              </p>
+            </>
+          )}
+          <div className={styles.cardFooter}>
+            <Heart size={13} aria-hidden="true" /> A little account. A lot to
+            love.
+          </div>
+        </section>
+      </div>
+    </main>
+  );
+}

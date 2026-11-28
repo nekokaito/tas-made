@@ -1,5 +1,10 @@
 export interface Product {
-  id: number;
+  id: string;
+  productCode?: string;
+  slug?: string;
+  stock?: number;
+  categoryId?: string;
+  category?: { id: string; name: string; slug: string };
   name: string;
   price: number;
   image: string;
