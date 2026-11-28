@@ -1,32 +1,46 @@
 import "server-only";
-import { createHmac, timingSafeEqual } from "node:crypto";
-import { cookies } from "next/headers";
+import { createClient } from "@/lib/supabase/server";
+import { CmsError, checkDatabase } from "./errors";
 
-export const cookieName = "tas-cms-session";
-export const sessionSeconds = 60 * 60 * 8;
-export function configured() {
-  return (process.env.CMS_PASSWORD?.length ?? 0) >= 12;
-}
-function signature(value: string) {
-  return createHmac("sha256", process.env.CMS_PASSWORD || "")
-    .update(value)
-    .digest("hex");
-}
-export function equal(a: string, b: string) {
-  const left = Buffer.from(signature(a));
-  const right = Buffer.from(signature(b));
-  return timingSafeEqual(left, right);
-}
-export function issueSession() {
-  const expiry = String(Date.now() + sessionSeconds * 1000);
-  return `${expiry}.${signature(expiry)}`;
-}
-export async function authenticated() {
-  if (!configured()) return false;
-  const value = (await cookies()).get(cookieName)?.value || "";
-  const [expiry, mac] = value.split(".");
-  return !!mac && Number(expiry) > Date.now() && equal(mac, signature(expiry));
-}
 export function sameOrigin(request: Request) {
-  return request.headers.get("origin") === new URL(request.url).origin;
+  const origin = request.headers.get("origin");
+  if (!origin) return false;
+  try {
+    const source = new URL(origin);
+    const target = new URL(request.url);
+    // Next Proxy can normalize request.url to localhost. Host retains the
+    // browser-facing authority; browsers cannot override the Host header.
+    const host = request.headers.get("host") || target.host;
+    return (
+      source.origin === origin &&
+      source.host === host &&
+      source.protocol === target.protocol
+    );
+  } catch {
+    return false;
+  }
+}
+
+export async function requireAdmin() {
+  const supabase = await createClient();
+  const { data: identity, error } = await supabase.auth.getUser();
+  if (error || !identity.user) {
+    if (
+      error &&
+      error.status !== undefined &&
+      (error.status === 0 || error.status >= 500)
+    ) {
+      throw new CmsError(503, "Authentication is unavailable. Please retry.");
+    }
+    throw new CmsError(401, "Sign in with an admin account.");
+  }
+  const result = await supabase
+    .from("admins")
+    .select("*")
+    .eq("id", identity.user.id)
+    .maybeSingle();
+  checkDatabase(result.error);
+  if (!result.data)
+    throw new CmsError(403, "This account does not have admin access.");
+  return { supabase, admin: result.data };
 }

@@ -1,68 +1,59 @@
-import { cookies } from "next/headers";
-import {
-  authenticated,
-  configured,
-  cookieName,
-  equal,
-  issueSession,
-  sameOrigin,
-  sessionSeconds,
-} from "@/lib/cms/auth";
+import { createClient } from "@/lib/supabase/server";
+import { requireAdmin, sameOrigin } from "@/lib/cms/auth";
+import { CmsError } from "@/lib/cms/errors";
+import { loginInput } from "@/lib/cms/schemas";
+import { endpoint, readJson } from "@/lib/cms/http";
 
-export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-// Single-instance CMS: globally throttle failed password attempts, without trusting proxy IP headers.
-const state = globalThis as typeof globalThis & {
-  cmsAttempts?: { count: number; until: number };
-};
+
 export async function GET() {
-  return Response.json(
-    { authenticated: await authenticated(), configured: configured() },
-    { headers: { "Cache-Control": "no-store" } },
-  );
-}
-export async function POST(request: Request) {
-  if (!sameOrigin(request))
-    return Response.json({ error: "Invalid request origin." }, { status: 403 });
-  if (!configured())
-    return Response.json(
-      {
-        error:
-          "Set CMS_PASSWORD to at least 12 characters in .env.local, then restart the server.",
-      },
-      { status: 503 },
-    );
-  if (!state.cmsAttempts || state.cmsAttempts.until < Date.now())
-    state.cmsAttempts = { count: 0, until: Date.now() + 60000 };
-  if (state.cmsAttempts.count >= 10)
-    return Response.json(
-      { error: "Too many attempts. Try again in one minute." },
-      { status: 429 },
-    );
-  state.cmsAttempts.count++;
-  let body;
-  try {
-    body = await request.json();
-  } catch {
-    return Response.json({ error: "Invalid request." }, { status: 400 });
-  }
-  if (
-    typeof body?.password !== "string" ||
-    body.password.length > 1024 ||
-    !equal(body.password, process.env.CMS_PASSWORD!)
-  )
-    return Response.json({ error: "Incorrect password." }, { status: 401 });
-  (await cookies()).set(cookieName, issueSession(), {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "strict",
-    path: "/",
-    maxAge: sessionSeconds,
+  return endpoint(async () => {
+    const { admin } = await requireAdmin();
+    return { admin };
   });
-  return Response.json({ authenticated: true });
 }
+
+export async function POST(request: Request) {
+  return endpoint(async () => {
+    if (!sameOrigin(request))
+      throw new CmsError(403, "Invalid request origin.");
+    const input = loginInput.parse(await readJson(request));
+    const supabase = await createClient();
+    const { error } = await supabase.auth.signInWithPassword(input);
+    if (
+      error &&
+      (error.status === 0 || (error.status && error.status >= 500))
+    ) {
+      throw new CmsError(503, "Authentication is unavailable. Please retry.");
+    }
+    if (error)
+      throw new CmsError(
+        error.status === 429 ? 429 : 401,
+        error.status === 429
+          ? "Too many attempts. Please try later."
+          : "Unable to sign in with these credentials.",
+      );
+    try {
+      const { admin } = await requireAdmin();
+      return { admin };
+    } catch (error) {
+      const signOut = await supabase.auth.signOut({ scope: "local" });
+      if (signOut.error)
+        console.error("CMS denied-session cleanup failed", {
+          code: signOut.error.code,
+        });
+      throw error;
+    }
+  });
+}
+
 export async function DELETE(request: Request) {
-  if (!sameOrigin(request)) return new Response(null, { status: 403 });
-  (await cookies()).delete(cookieName);
-  return Response.json({ authenticated: false });
+  return endpoint(async () => {
+    if (!sameOrigin(request))
+      throw new CmsError(403, "Invalid request origin.");
+    const supabase = await createClient();
+    const { error } = await supabase.auth.signOut({ scope: "local" });
+    if (error) throw new CmsError(503, "Could not sign out. Please retry.");
+    return { authenticated: false };
+  });
 }

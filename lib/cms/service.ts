@@ -1,0 +1,388 @@
+import "server-only";
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
+import { requireAdmin, sameOrigin } from "./auth";
+import { checkDatabase, CmsError } from "./errors";
+import { readJson } from "./http";
+import {
+  cleanupProductImage,
+  readProductForm,
+  uploadProductImage,
+} from "./media";
+import {
+  blockInput,
+  categoryInput,
+  dateRange,
+  orderInput,
+  paymentInput,
+  paymentMethodInput,
+  productInput,
+  profileInput,
+  quoteInput,
+  resourceInput,
+  slugify,
+  uuid,
+  type Resource,
+} from "./schemas";
+
+const tables = {
+  products: "products",
+  categories: "categories",
+  users: "users",
+  "custom-orders": "custom_orders",
+  orders: "orders",
+  payments: "payments",
+  "payment-methods": "payment_methods",
+  notifications: "notifications",
+} as const;
+const searchColumns: Record<Resource, string[]> = {
+  products: ["name"],
+  categories: ["name", "slug"],
+  users: ["name", "email", "phone"],
+  "custom-orders": ["title"],
+  orders: ["order_number", "customer_name", "customer_phone"],
+  payments: ["transaction_id", "sender_number", "receiver_number"],
+  "payment-methods": ["account_name", "account_number"],
+  notifications: ["title"],
+};
+const paginationInput = z.coerce.number().int().min(1);
+
+export async function getCms(request: Request, path: string[]) {
+  const { supabase, admin } = await requireAdmin();
+  if (path.length > 2) throw new CmsError(404, "Page not found.");
+  const search = new URL(request.url).searchParams;
+  if (path[0] === "profile") return { record: admin };
+  if (path[0] === "dashboard" || path[0] === "analytics") {
+    let range: { from: string; to: string };
+    try {
+      range = dateRange(search);
+    } catch (error) {
+      throw new CmsError(400, (error as Error).message);
+    }
+    const result = await supabase.rpc("cms_dashboard", {
+      p_from: range.from,
+      p_to: range.to,
+    });
+    checkDatabase(result.error);
+    return { metrics: result.data, range };
+  }
+  const resource = resourceInput.parse(path[0]);
+  const table = tables[resource];
+  if (path[1]) {
+    const id = uuid.parse(path[1]);
+    const result = await supabase
+      .from(table)
+      .select("*")
+      .eq("id", id)
+      .maybeSingle();
+    checkDatabase(result.error);
+    if (!result.data) throw new CmsError(404, "Record not found.");
+    const related: Record<string, unknown> = {};
+    if (resource === "orders") {
+      const [items, payments] = await Promise.all([
+        supabase.from("order_items").select("*").eq("order_id", id),
+        supabase
+          .from("payments")
+          .select("*")
+          .eq("order_id", id)
+          .order("created_at", { ascending: false })
+          .limit(100),
+      ]);
+      checkDatabase(items.error);
+      checkDatabase(payments.error);
+      related.items = items.data;
+      related.payments = payments.data;
+    }
+    if (resource === "users") {
+      const [orders, requests] = await Promise.all([
+        supabase
+          .from("orders")
+          .select("*")
+          .eq("user_id", id)
+          .order("created_at", { ascending: false })
+          .limit(20),
+        supabase
+          .from("custom_orders")
+          .select("*")
+          .eq("user_id", id)
+          .order("created_at", { ascending: false })
+          .limit(20),
+      ]);
+      checkDatabase(orders.error);
+      checkDatabase(requests.error);
+      related.orders = orders.data;
+      related.requests = requests.data;
+    }
+    if (resource === "payments") {
+      const payment = await supabase
+        .from("payments")
+        .select("order_id")
+        .eq("id", id)
+        .single();
+      checkDatabase(payment.error);
+      const order = await supabase
+        .from("orders")
+        .select("*")
+        .eq("id", payment.data!.order_id)
+        .single();
+      checkDatabase(order.error);
+      related.order = order.data;
+    }
+    if (resource === "custom-orders") {
+      const item = await supabase
+        .from("custom_orders")
+        .select("user_id,reference_product_id")
+        .eq("id", id)
+        .single();
+      checkDatabase(item.error);
+      const user = await supabase
+        .from("users")
+        .select("name,email,phone")
+        .eq("id", item.data!.user_id)
+        .single();
+      checkDatabase(user.error);
+      related.customer = user.data;
+      if (item.data!.reference_product_id) {
+        const product = await supabase
+          .from("products")
+          .select("name,image_url")
+          .eq("id", item.data!.reference_product_id)
+          .maybeSingle();
+        checkDatabase(product.error);
+        related.product = product.data;
+      }
+    }
+    // Never send persisted private delivery references to the browser.
+    if ("reference_image_url" in result.data)
+      result.data.reference_image_url = null;
+    return { record: result.data, related };
+  }
+  const page = paginationInput.max(100000).parse(search.get("page") || 1);
+  const pageSize = paginationInput.max(100).parse(search.get("pageSize") || 20);
+  const q = (search.get("q") || "")
+    .slice(0, 100)
+    .replace(/[^\p{L}\p{N}\s@._-]/gu, "")
+    .trim();
+  const status = search.get("status");
+  const sort = search.get("sort") || "newest";
+  const sortColumn =
+    resource === "products" && sort === "price"
+      ? "price"
+      : sort === "name" &&
+          ["products", "categories", "users"].includes(resource)
+        ? "name"
+        : "created_at";
+  const paymentStatus =
+    resource === "orders" ? search.get("paymentStatus") : null;
+  const source = paymentStatus
+    ? supabase
+        .rpc(
+          "cms_filter_orders",
+          {
+            p_verified:
+              z.enum(["verified", "unverified"]).parse(paymentStatus) ===
+              "verified",
+          },
+          { count: "exact" },
+        )
+        .select("*")
+    : supabase.from(table).select("*", { count: "exact" });
+  let query = source
+    .order(sortColumn, {
+      ascending: sort === "oldest" || sort === "name" || sort === "price",
+    })
+    .order("id", { ascending: true })
+    .range((page - 1) * pageSize, page * pageSize - 1);
+  if (q) {
+    const terms = searchColumns[resource].map(
+      (column) => `${column}.ilike.%${q}%`,
+    );
+    if (resource === "products") terms.push(`tags.cs.{"${q}"}`);
+    query = query.or(terms.join(","));
+  }
+  if (status) {
+    if (resource === "products") {
+      if (status === "active" || status === "archived")
+        query = query.filter("is_active", "eq", status === "active");
+      else if (status === "bestseller")
+        query = query.filter("bestseller", "eq", true);
+      else if (status === "out_of_stock")
+        query = query.filter("stock", "eq", 0);
+      else if (status === "in_stock") query = query.gt("stock", 0);
+      else throw new CmsError(400, "Invalid filter.");
+    } else if (resource === "users")
+      query = query.filter(
+        "is_blocked",
+        "eq",
+        z.enum(["blocked", "active"]).parse(status) === "blocked",
+      );
+    else if (resource === "payment-methods")
+      query = query.filter(
+        "is_active",
+        "eq",
+        z.enum(["active", "inactive"]).parse(status) === "active",
+      );
+    else if (["orders", "payments", "custom-orders"].includes(resource))
+      query = query.filter("status", "eq", status);
+  }
+  if (resource === "products" && search.get("category"))
+    query = query.filter(
+      "category_id",
+      "eq",
+      uuid.parse(search.get("category")),
+    );
+  if (resource === "orders" && search.get("user"))
+    query = query.filter("user_id", "eq", uuid.parse(search.get("user")));
+  if (search.get("from") || search.get("to")) {
+    let range: { from: string; to: string };
+    try {
+      range = dateRange(search);
+    } catch (error) {
+      throw new CmsError(400, (error as Error).message);
+    }
+    query = query.gte("created_at", range.from).lt("created_at", range.to);
+  }
+  const result = await query;
+  checkDatabase(result.error);
+  const rows = result.data?.map((row) => {
+    if ("reference_image_url" in row) row.reference_image_url = null;
+    return row;
+  });
+  return { rows, total: result.count, page, pageSize };
+}
+
+export async function writeCms(request: Request, path: string[]) {
+  if (!sameOrigin(request)) throw new CmsError(403, "Invalid request origin.");
+  const { supabase, admin } = await requireAdmin();
+  if (path.length > 2) throw new CmsError(404, "Page not found.");
+  const id = path[1] ? uuid.parse(path[1]) : null;
+  if (request.method === "DELETE") {
+    if (path[0] !== "categories" || !id)
+      throw new CmsError(
+        405,
+        "Archive records rather than deleting their history.",
+      );
+    const result = await supabase.rpc("cms_delete_category", { p_id: id });
+    checkDatabase(result.error);
+    return { ok: true };
+  }
+  if (path[0] === "products") {
+    const form = await readProductForm(request);
+    const input = productInput.parse(form.data);
+    if (!id && !form.image) throw new CmsError(400, "Choose a product image.");
+    let oldImage: string | null = null;
+    if (id) {
+      const current = await supabase
+        .from("products")
+        .select("image_public_id,updated_at")
+        .eq("id", id)
+        .maybeSingle();
+      checkDatabase(current.error);
+      if (!current.data) throw new CmsError(404, "Product not found.");
+      if (current.data.updated_at !== input.updated_at)
+        throw new CmsError(409, "Product changed. Reload and retry.");
+      oldImage = current.data.image_public_id;
+    }
+    const asset = form.image ? await uploadProductImage(form.image) : null;
+    const { updated_at, ...data } = input;
+    const result = await supabase.rpc("cms_save_product", {
+      p_id: id,
+      p_expected: updated_at || null,
+      p_data: {
+        ...data,
+        slug: `${slugify(input.name) || "product"}-${randomUUID().slice(0, 8)}`,
+        ...(asset
+          ? { image_url: asset.secure_url, image_public_id: asset.public_id }
+          : {}),
+      },
+    });
+    if (result.error) {
+      if (asset) await cleanupProductImage(supabase, asset.public_id);
+      checkDatabase(result.error);
+    }
+    if (asset && oldImage) await cleanupProductImage(supabase, oldImage);
+    return { id: result.data };
+  }
+  const body = await readJson(request);
+  if (path[0] === "categories") {
+    const input = categoryInput.parse(body);
+    const result = await supabase.rpc("cms_save_category", {
+      p_id: id,
+      p_name: input.name,
+      p_slug: input.slug,
+    });
+    checkDatabase(result.error);
+    return { id: result.data };
+  }
+  if (path[0] === "payment-methods") {
+    const input = paymentMethodInput.parse(body);
+    const result = await supabase.rpc("cms_save_payment_method", {
+      p_id: id,
+      p_provider: input.provider,
+      p_name: input.account_name,
+      p_number: input.account_number,
+      p_type: input.account_type,
+      p_active: input.is_active,
+    });
+    checkDatabase(result.error);
+    return { id: result.data };
+  }
+  if (path[0] === "profile") {
+    const input = profileInput.parse(body);
+    const result = await supabase
+      .from("admins")
+      .update(input)
+      .eq("id", admin.id)
+      .select("id")
+      .single();
+    checkDatabase(result.error);
+    return { id: admin.id };
+  }
+  if (!id) throw new CmsError(400, "Select a record.");
+  switch (path[0]) {
+    case "users": {
+      const input = blockInput.parse(body);
+      const result = await supabase.rpc("cms_block_customer", {
+        p_id: id,
+        p_blocked: input.is_blocked,
+        p_reason: input.reason,
+      });
+      checkDatabase(result.error);
+      break;
+    }
+    case "custom-orders": {
+      const input = quoteInput.parse(body);
+      const result = await supabase.rpc("cms_review_request", {
+        p_id: id,
+        p_status: input.status,
+        p_price: input.quoted_price,
+        p_note: input.admin_note,
+      });
+      checkDatabase(result.error);
+      break;
+    }
+    case "orders": {
+      const input = orderInput.parse(body);
+      const result = await supabase.rpc("cms_set_order_status", {
+        p_id: id,
+        p_status: input.status,
+        p_reason: input.reason,
+      });
+      checkDatabase(result.error);
+      break;
+    }
+    case "payments": {
+      const input = paymentInput.parse(body);
+      const result = await supabase.rpc("cms_review_payment", {
+        p_id: id,
+        p_status: input.status,
+        p_reason: input.reason,
+      });
+      checkDatabase(result.error);
+      break;
+    }
+    default:
+      throw new CmsError(405, "This operation is not supported.");
+  }
+  return { ok: true };
+}

@@ -19,5 +19,8 @@
   },
   "css.lint.unknownAtRules": "ignore",
   "scss.lint.unknownAtRules": "ignore",
-  "less.lint.unknownAtRules": "ignore"
+  "less.lint.unknownAtRules": "ignore",
+  "json.schemaDownload.trustedDomains": {
+    "https://supabase.com/schemas/": true
+  }
 }

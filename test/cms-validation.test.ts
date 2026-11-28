@@ -1,0 +1,74 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  productInput,
+  paymentInput,
+  quoteInput,
+  blockInput,
+  dateRange,
+} from "../lib/cms/schemas";
+const product = {
+  name: "Cat",
+  category_id: "00000000-0000-4000-8000-000000000001",
+  description: "",
+  tags: ["Gift", "gift", " Handmade "],
+  stock: 1,
+  price: 100,
+  bestseller: false,
+  is_active: true,
+};
+test("product validation rejects invalid stock and precision, and normalizes tags", () => {
+  assert.deepEqual(productInput.parse(product).tags, ["gift", "Handmade"]);
+  for (const change of [
+    { stock: -1 },
+    { stock: 1.5 },
+    { price: -1 },
+    { price: 1.001 },
+    { created_by: "spoof" },
+    { image_public_id: "spoof" },
+  ]) {
+    assert.equal(
+      productInput.safeParse({ ...product, ...change }).success,
+      false,
+    );
+  }
+});
+test("sensitive decisions require prices, reasons and explicit verification", () => {
+  assert.equal(
+    paymentInput.safeParse({ status: "verified", confirmed: false }).success,
+    false,
+  );
+  assert.equal(
+    paymentInput.safeParse({
+      status: "rejected",
+      confirmed: false,
+      reason: " ",
+    }).success,
+    false,
+  );
+  assert.equal(
+    quoteInput.safeParse({ status: "accepted", quoted_price: 100 }).success,
+    false,
+  );
+  assert.equal(
+    quoteInput.safeParse({ status: "quoted", quoted_price: null }).success,
+    false,
+  );
+  assert.equal(
+    blockInput.safeParse({ is_blocked: true, reason: " " }).success,
+    false,
+  );
+});
+test("date ranges use inclusive Dhaka calendar dates with an exclusive end", () => {
+  assert.deepEqual(
+    dateRange(new URLSearchParams({ from: "2026-11-28", to: "2026-11-28" })),
+    { from: "2026-11-27T18:00:00.000Z", to: "2026-11-28T18:00:00.000Z" },
+  );
+  for (const range of [
+    { from: "2026-11-29", to: "2026-11-28" },
+    { from: "2024-01-01", to: "2026-01-01" },
+    { from: "2026-02-30", to: "2026-03-01" },
+  ]) {
+    assert.throws(() => dateRange(new URLSearchParams(range)));
+  }
+});

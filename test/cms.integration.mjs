@@ -1,12 +1,159 @@
-// Start an isolated server first. Never run mutation tests against the real catalog.
-// CMS_PASSWORD=cms-integration-test-password CMS_DATA_DIR=<temporary-directory> npx next dev -p 3011 --webpack
+// Run after a build configured with the local URL/key below. No remote services.
 import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { spawn } from "node:child_process";
+import { createHmac } from "node:crypto";
+import { once } from "node:events";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve, dirname, basename } from "node:path";
 
-const origin = "http://localhost:3011";
+const origin = "http://127.0.0.1:3011";
+const supabaseUrl = "http://127.0.0.1:54329";
+const adminId = "00000000-0000-4000-8000-000000000001";
+const customerId = "00000000-0000-4000-8000-000000000002";
+const identities = new Map();
+function user(id) {
+  return {
+    id,
+    aud: "authenticated",
+    role: "authenticated",
+    email: `${id === adminId ? "admin" : "customer"}@example.invalid`,
+    app_metadata: { provider: "email", providers: ["email"] },
+    user_metadata: {},
+    created_at: new Date().toISOString(),
+  };
+}
+function token(id) {
+  const parts = [
+    Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString(
+      "base64url",
+    ),
+    Buffer.from(
+      JSON.stringify({
+        sub: id,
+        aud: "authenticated",
+        role: "authenticated",
+        iss: `${supabaseUrl}/auth/v1`,
+        iat: Math.floor(Date.now() / 1000),
+        exp: Math.floor(Date.now() / 1000) + 3600,
+      }),
+    ).toString("base64url"),
+  ];
+  const result = `${parts.join(".")}.${createHmac("sha256", "local-fixture-only").update(parts.join(".")).digest("base64url")}`;
+  identities.set(result, id);
+  return result;
+}
+const stub = createServer(async (req, res) => {
+  const url = new URL(req.url, supabaseUrl);
+  const id = identities.get(req.headers.authorization?.replace("Bearer ", ""));
+  const json = (data, status = 200) => {
+    res.writeHead(status, { "Content-Type": "application/json" });
+    res.end(JSON.stringify(data));
+  };
+  if (url.pathname === "/auth/v1/token") {
+    let raw = "";
+    for await (const chunk of req) raw += chunk;
+    const input = JSON.parse(raw);
+    if (
+      input.password !== "local-integration-test" ||
+      !["admin@example.invalid", "customer@example.invalid"].includes(
+        input.email,
+      )
+    )
+      return json(
+        { msg: "Invalid credentials", code: "invalid_credentials" },
+        400,
+      );
+    const account = input.email.startsWith("admin") ? adminId : customerId;
+    return json({
+      access_token: token(account),
+      refresh_token: "local-refresh",
+      token_type: "bearer",
+      expires_in: 3600,
+      expires_at: Math.floor(Date.now() / 1000) + 3600,
+      user: user(account),
+    });
+  }
+  if (url.pathname === "/auth/v1/user")
+    return id ? json(user(id)) : json({ msg: "Unauthorized" }, 401);
+  if (url.pathname === "/auth/v1/logout") {
+    res.writeHead(204);
+    return res.end();
+  }
+  if (url.pathname === "/auth/v1/.well-known/jwks.json")
+    return json({ keys: [] });
+  if (url.pathname === "/rest/v1/admins") {
+    if (!id) return json({ code: "42501" }, 403);
+    return json(
+      id === adminId
+        ? [
+            {
+              id: adminId,
+              name: "Local test admin",
+              email: "admin@example.invalid",
+              phone: null,
+              image_url: null,
+              image_public_id: null,
+              created_at: new Date().toISOString(),
+            },
+          ]
+        : [],
+    );
+  }
+  if (url.pathname === "/rest/v1/rpc/cms_dashboard" && id === adminId)
+    return json({
+      customers: 0,
+      active_products: 0,
+      pending_orders: 0,
+      completed_orders: 0,
+      not_completed_orders: 0,
+      pending_requests: 0,
+      pending_payments: 0,
+      paid_unsuccessful_orders: 0,
+      page_views: 0,
+      sessions: 0,
+      verified_gross_receipts: 0,
+    });
+  if (url.pathname === "/rest/v1/products" && id === adminId) {
+    res.setHeader("Content-Range", "*/0");
+    return json([]);
+  }
+  return json({ code: "PGRST205" }, 404);
+});
+
+const directory = await mkdtemp(join(tmpdir(), "tasmade-cms-http-"));
+await new Promise((resolve) => stub.listen(54329, "127.0.0.1", resolve));
+let output = "";
+const child = spawn(
+  process.execPath,
+  ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", "3011"],
+  {
+    cwd: process.cwd(),
+    windowsHide: true,
+    env: {
+      ...process.env,
+      NEXT_PUBLIC_SUPABASE_URL: supabaseUrl,
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_local_test_only",
+      CMS_DATA_DIR: directory,
+      CLOUDINARY_URL: "",
+      CLOUDINARY_API_KEY: "",
+      CLOUDINARY_API_SECRET: "",
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  },
+);
+child.stdout.on("data", (chunk) => {
+  output += chunk;
+});
+child.stderr.on("data", (chunk) => {
+  output += chunk;
+});
 let cookie = "";
 async function request(path, method = "GET", body, extra = {}) {
   const response = await fetch(origin + path, {
     method,
+    redirect: "manual",
     headers: {
       Origin: origin,
       "Content-Type": "application/json",
@@ -15,118 +162,170 @@ async function request(path, method = "GET", body, extra = {}) {
     },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  return { response, body: await response.json() };
+  return response;
 }
-let result = await request("/api/cms/session");
-assert.equal(result.body.configured, true);
-assert.equal(result.body.authenticated, false);
-let catalog = (await request("/api/catalog")).body;
-const original = catalog.products.find((product) => product.id === 1);
-assert.ok(original, "Use an isolated catalog seeded from test/product.ts");
-result = await request("/api/cms/products/1", "DELETE", undefined, {
-  "If-Match": catalog.revision,
-});
-assert.equal(result.response.status, 401, "Unauthenticated mutation must fail");
-result = await request("/api/cms/session", "POST", {
-  password: "wrong-password",
-});
-assert.equal(result.response.status, 401);
-result = await request("/api/cms/session", "POST", {
-  password: "cms-integration-test-password",
-});
-assert.equal(
-  result.response.status,
-  200,
-  "Use the documented isolated test password",
-);
-cookie = result.response.headers.get("set-cookie").split(";")[0];
-assert.match(result.response.headers.get("set-cookie"), /httponly/i);
-assert.equal((await request("/api/cms/session")).body.authenticated, true);
-result = await request("/api/cms/products/1", "DELETE", undefined, {
-  "If-Match": catalog.revision,
-  Origin: "https://example.com",
-});
-assert.equal(result.response.status, 403, "Cross-origin mutation must fail");
-result = await request(
-  "/api/cms/products/1",
-  "PUT",
-  { ...original, price: -1 },
-  { "If-Match": catalog.revision },
-);
-assert.equal(result.response.status, 400);
-const updated = {
-  ...original,
-  name: "CMS verification item",
-  price: 123.45,
-  tags: ["Verified"],
-  isBestSeller: true,
-};
-result = await request("/api/cms/products/1", "PUT", updated, {
-  "If-Match": catalog.revision,
-});
-assert.equal(result.response.status, 200);
-assert.equal(
-  result.body.products.find((product) => product.id === 1).name,
-  updated.name,
-);
-result = await request("/api/cms/products/1", "PUT", original, {
-  "If-Match": catalog.revision,
-});
-assert.equal(
-  result.response.status,
-  409,
-  "Stale revision must not overwrite saved data",
-);
-catalog = (await request("/api/catalog")).body;
-assert.equal(
-  catalog.products.find((product) => product.id === 1).price,
-  updated.price,
-);
-for (const path of [
-  "/cms",
-  "/products",
-  "/product/1",
-  "/wishlist",
-  "/custom-order",
-  "/",
-]) {
-  const response = await fetch(origin + path, { headers: { Cookie: cookie } });
-  assert.equal(response.status, 200, `${path} must render`);
-  const html = await response.text();
-  assert.ok(
-    html.includes(updated.name),
-    `${path} must receive updated catalog`,
+try {
+  let ready = false;
+  for (let attempt = 0; attempt < 100; attempt++) {
+    if (child.exitCode !== null)
+      throw new Error("Local Next.js server exited before starting.");
+    try {
+      await fetch(origin + "/cms/login");
+      ready = true;
+      break;
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+  }
+  assert.ok(ready, "Local server must start");
+  const login = await request("/cms/login");
+  assert.equal(login.status, 200);
+  const html = await login.text();
+  assert.match(html, /type="email"/);
+  assert.doesNotMatch(html, /CMS_PASSWORD/);
+  for (const section of [
+    "dashboard",
+    "products",
+    "categories",
+    "users",
+    "orders",
+    "payments",
+    "custom-orders",
+    "payment-methods",
+    "analytics",
+    "notifications",
+    "profile",
+  ]) {
+    const result = await request(`/cms/${section}`);
+    if (result.status === 307)
+      assert.equal(result.headers.get("location"), "/cms/login");
+    else {
+      assert.equal(result.status, 200);
+      assert.match(
+        await result.text(),
+        /url=\/cms\/login/,
+        `Streamed guest redirect: ${section}`,
+      );
+    }
+  }
+  for (const path of [
+    "products",
+    "products/not-a-uuid",
+    "categories",
+    "users",
+    "orders",
+    "payments",
+    "custom-orders",
+    "dashboard",
+    "profile",
+    "reference/00000000-0000-4000-8000-000000000001",
+  ]) {
+    const result = await request(`/api/cms/${path}`);
+    assert.equal(result.status, 401, `Guest API protection: ${path}`);
+  }
+  assert.equal(
+    (
+      await request(
+        "/api/cms/categories",
+        "POST",
+        { name: "Bad", slug: "bad" },
+        { Origin: "https://example.invalid" },
+      )
+    ).status,
+    403,
   );
-}
-result = await request("/api/cms/products/1", "DELETE", undefined, {
-  "If-Match": catalog.revision,
-});
-assert.equal(result.response.status, 200);
-catalog = (await request("/api/catalog")).body;
-assert.equal(
-  catalog.products.some((product) => product.id === 1),
-  false,
-  "Deletion must persist across reads",
-);
-for (const product of catalog.products) {
-  result = await request(
-    `/api/cms/products/${product.id}`,
-    "DELETE",
-    undefined,
-    { "If-Match": catalog.revision },
+  const wrongLogin = await request("/api/cms/session", "POST", {
+    email: "admin@example.invalid",
+    password: "wrong",
+  });
+  assert.equal(wrongLogin.status, 401, await wrongLogin.text());
+  assert.equal(
+    (
+      await request("/api/cms/session", "POST", {
+        email: "admin@example.invalid",
+        password: "local-integration-test",
+        admin: true,
+      })
+    ).status,
+    400,
   );
-  assert.equal(result.response.status, 200);
-  catalog = result.body;
+  assert.equal(
+    (
+      await request("/api/cms/session", "POST", {
+        email: "customer@example.invalid",
+        password: "local-integration-test",
+      })
+    ).status,
+    403,
+  );
+  let result = await request("/api/cms/session", "POST", {
+    email: "admin@example.invalid",
+    password: "local-integration-test",
+  });
+  assert.equal(result.status, 200);
+  cookie = result.headers
+    .getSetCookie()
+    .map((value) => value.split(";")[0])
+    .join("; ");
+  assert.ok(cookie);
+  assert.equal((await request("/api/cms/session")).status, 200);
+  for (const section of [
+    "dashboard",
+    "products",
+    "categories",
+    "users",
+    "orders",
+    "payments",
+    "custom-orders",
+    "payment-methods",
+    "analytics",
+    "notifications",
+    "profile",
+  ]) {
+    const page = await request(`/cms/${section}`);
+    assert.equal(page.status, 200, `Admin page renders: ${section}`);
+    assert.match(await page.text(), /Local test admin/);
+  }
+  result = await request("/api/cms/products");
+  assert.equal(result.status, 200);
+  assert.equal(result.headers.get("cache-control"), "private, no-store");
+  assert.deepEqual((await result.json()).rows, []);
+  assert.equal((await request("/api/cms/dashboard")).status, 200);
+  assert.equal(
+    (
+      await request("/api/cms/categories", "POST", {
+        name: "",
+        slug: "invalid slug",
+      })
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await request("/api/cms/orders/not-a-uuid", "PATCH", {
+        status: "completed",
+      })
+    ).status,
+    400,
+  );
+  result = await request("/api/cms/session", "DELETE");
+  assert.equal(result.status, 200);
+  cookie = "";
+  assert.equal((await request("/api/cms/products")).status, 401);
+  console.log(
+    "CMS HTTP integration passed: guest/customer denial, CSRF, login/logout, 11 admin pages, no-store responses, validation. Local stub only.",
+  );
+} catch (error) {
+  console.error(output);
+  throw error;
+} finally {
+  if (child.exitCode === null && child.signalCode === null) {
+    const stopped = once(child, "exit");
+    child.kill();
+    await stopped;
+  }
+  await new Promise((resolve) => stub.close(resolve));
+  assert.equal(dirname(resolve(directory)), resolve(tmpdir()));
+  assert.ok(basename(directory).startsWith("tasmade-cms-http-"));
+  await rm(directory, { recursive: true, force: true });
 }
-assert.deepEqual(
-  (await request("/api/catalog")).body.products,
-  [],
-  "An empty catalog must not reseed deleted products",
-);
-result = await request("/api/cms/session", "DELETE");
-assert.equal(result.response.status, 200);
-cookie = "";
-assert.equal((await request("/api/cms/session")).body.authenticated, false);
-console.log(
-  "CMS integration passed: login, authorization, CSRF, validation, update, conflict protection, SSR routes, delete, empty catalog, logout.",
-);
