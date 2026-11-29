@@ -16,6 +16,7 @@ import {
   type CustomOrder,
 } from "@/lib/custom-orders";
 import styles from "./custom-order.module.css";
+import BagTrigger from "@/components/share/bag-trigger";
 
 const MAX_PHOTO_SIZE = 5 * 1024 * 1024;
 const ALLOWED_PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -524,9 +525,9 @@ export default function CustomOrderPage() {
                   {bagItems.some(
                     (item) => item.product.customOrderId === selected.id,
                   ) ? (
-                    <Link href="/bag" className={styles.bagLink}>
+                    <BagTrigger className={styles.bagLink}>
                       View in your bag <ArrowRight size={16} />
-                    </Link>
+                    </BagTrigger>
                   ) : (
                     <button
                       type="button"

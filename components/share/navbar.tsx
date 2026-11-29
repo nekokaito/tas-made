@@ -6,7 +6,6 @@ import {
   ShoppingBag,
   Home,
   Heart,
-  User,
   PackageSearch,
   Scissors,
 } from "lucide-react";
@@ -15,12 +14,14 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
 import { selectCartItemCount, useCartStore } from "@/lib/cart-store";
-import { selectWishlistCount, useWishlistStore } from "@/lib/wishlist-store";
+import { useFavorites } from "@/lib/use-favorites";
+import CustomerAvatar from "@/components/auth/customer-avatar";
+import BagTrigger from "./bag-trigger";
 
 export default function Header() {
   const pathname = usePathname();
   const itemCount = useCartStore(selectCartItemCount);
-  const favoriteCount = useWishlistStore(selectWishlistCount);
+  const favoriteCount = useFavorites().displayCount;
 
   const navItems = [
     { href: "/", icon: Home },
@@ -56,7 +57,13 @@ export default function Header() {
               <Link
                 key={href}
                 href={href}
-                aria-label={href === "/custom-order" ? "Custom orders" : href === "/products" ? "Products" : "Home"}
+                aria-label={
+                  href === "/custom-order"
+                    ? "Custom orders"
+                    : href === "/products"
+                      ? "Products"
+                      : "Home"
+                }
                 className="relative flex-col items-center gap-1 hidden md:flex"
               >
                 {active && (
@@ -86,8 +93,8 @@ export default function Header() {
             <Bell className="w-6 h-6 text-foreground" />
           </button>
 
-          <Link
-            href="/bag"
+          <BagTrigger
+            data-bag-target="desktop"
             aria-label={`View bag, ${itemCount} ${itemCount === 1 ? "item" : "items"}`}
             className="relative flex-col items-center gap-1 hidden md:flex"
           >
@@ -100,7 +107,7 @@ export default function Header() {
                 {itemCount}
               </span>
             )}
-          </Link>
+          </BagTrigger>
 
           <Link
             href="/wishlist"
@@ -119,9 +126,10 @@ export default function Header() {
           </Link>
           <Link
             href="/profile"
+            aria-label="Your profile"
             className="flex-col items-center gap-1 hidden md:flex"
           >
-            <User className="w-6 h-6 text-foreground" />
+            <CustomerAvatar />
           </Link>
         </div>
       </div>

@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { Camera, LoaderCircle, Upload, UserRound } from "lucide-react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { authRequest } from "@/lib/auth/client";
+import { customerPhotoUrl } from "@/lib/auth/avatar";
 
 export default function CustomerPhoto({
   imageUrl,
@@ -15,6 +16,7 @@ export default function CustomerPhoto({
   name: string;
 }) {
   const router = useRouter();
+  const cache = useQueryClient();
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState("");
@@ -40,6 +42,7 @@ export default function CustomerPhoto({
       setFile(null);
       setPreview("");
       if (input.current) input.current.value = "";
+      void cache.invalidateQueries({ queryKey: ["customer", "session"] });
       router.refresh();
     },
   });
@@ -60,7 +63,7 @@ export default function CustomerPhoto({
           <span className="flex size-24 items-center justify-center overflow-hidden rounded-full border border-[#dfc9d7] bg-[#f3e6ef]">
             {image ? (
               <Image
-                src={image}
+                src={preview || customerPhotoUrl(image, 192)}
                 alt={`${name}'s profile photo`}
                 width={96}
                 height={96}

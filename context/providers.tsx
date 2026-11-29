@@ -5,7 +5,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useCartStore } from "@/lib/cart-store";
-import { useWishlistStore } from "@/lib/wishlist-store";
 import { isProductPath } from "@/lib/product-url";
 
 export function Providers({ children }: { children: React.ReactNode }) {
@@ -19,7 +18,6 @@ export function Providers({ children }: { children: React.ReactNode }) {
     pathname.startsWith("/cms/");
   useEffect(() => {
     void useCartStore.persist.rehydrate();
-    void useWishlistStore.persist.rehydrate();
   }, []);
   return (
     <QueryClientProvider client={queryClient}>

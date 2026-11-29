@@ -1,0 +1,255 @@
+.dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: transparent;
+  color: #392a37;
+}
+.dialog::backdrop {
+  background: transparent;
+}
+.overlay {
+  position: absolute;
+  inset: 0;
+  background: #30233266;
+}
+.panel {
+  position: absolute;
+  inset: 0 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  width: min(460px, 100%);
+  background: #fffafc;
+  box-shadow: -12px 0 50px #3023321a;
+  overflow: hidden;
+}
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 28px 24px 22px;
+  border-bottom: 1px solid #eee1ea;
+  flex: none;
+}
+.heading h2 {
+  font-family: var(--font-loubag), sans-serif;
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+}
+.heading h2 > span {
+  color: #d990ae;
+}
+.heading small {
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #e6c9db;
+  font-size: 12px;
+  vertical-align: middle;
+}
+.heading p,
+.empty p,
+.summary p {
+  margin-top: 5px;
+  color: #8d7a88;
+  font-size: 12px;
+}
+.iconButton {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #7c5470;
+  cursor: pointer;
+}
+.iconButton:hover {
+  background: #f4e8f0;
+}
+.scrollArea {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 24px;
+}
+.items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 20px 0;
+  border-bottom: 1px solid #eee1ea;
+}
+.image {
+  position: relative;
+  flex: none;
+  width: 72px;
+  height: 80px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #f1e6ef;
+}
+.details {
+  flex: 1;
+  min-width: 0;
+}
+.name {
+  display: block;
+  margin: 3px 0 12px;
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.itemBottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.itemBottom strong {
+  font-size: 13px;
+  white-space: nowrap;
+}
+.quantity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid #eadce6;
+  border-radius: 24px;
+  font-size: 13px;
+}
+.quantity button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.quantity button:hover {
+  background: #f4e8f0;
+}
+.quantity button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.custom {
+  font-size: 11px;
+  color: #95778c;
+}
+.empty {
+  display: flex;
+  min-height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 0;
+  text-align: center;
+  gap: 8px;
+}
+.empty > svg {
+  color: #9b6b89;
+}
+.empty h3 {
+  margin-top: 8px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.shopLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  color: #794b6b;
+  font-size: 13px;
+  text-decoration: underline;
+}
+.summary {
+  flex: none;
+  padding: 18px 24px max(20px, env(safe-area-inset-bottom));
+  border-top: 1px solid #eee1ea;
+  background: #fffafc;
+}
+.summary > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+}
+.summary strong {
+  font-size: 18px;
+}
+.checkout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-top: 14px;
+  padding: 14px 18px;
+  border-radius: 28px;
+  background: #945d83;
+  color: white;
+  opacity: 0.6;
+  font-size: 13px;
+}
+.panel :is(button, a):focus-visible {
+  outline: 2px solid #945d83;
+  outline-offset: 3px;
+}
+@media (max-width: 767px) {
+  .panel {
+    inset: auto 0 0;
+    width: 100%;
+    height: 50dvh;
+    border-radius: 26px 26px 0 0;
+  }
+  .heading {
+    padding: 17px 18px 12px;
+  }
+  .heading h2 {
+    font-size: 24px;
+  }
+  .heading p {
+    font-size: 11px;
+  }
+  .scrollArea {
+    padding: 0 18px;
+  }
+  .item {
+    padding: 14px 0;
+    gap: 10px;
+  }
+  .image {
+    height: 72px;
+  }
+  .summary {
+    padding: 12px 18px max(12px, env(safe-area-inset-bottom));
+  }
+  .summary p {
+    font-size: 11px;
+  }
+  .checkout {
+    margin-top: 10px;
+    padding: 11px 16px;
+  }
+}

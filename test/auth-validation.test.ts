@@ -23,6 +23,23 @@ test("customer signup normalizes profile fields without modifying passwords", ()
     false,
   );
 });
+test("signup accepts six-character passwords and rejects shorter passwords", () => {
+  for (const password of ["abc123", "123456", "abcde", ""]) {
+    const result = customerSignupInput.safeParse({
+      ...signup,
+      password,
+      confirmPassword: password,
+    });
+    assert.equal(result.success, password.length >= 6);
+    if (!result.success)
+      assert.ok(
+        result.error.issues.some(
+          (issue) => issue.path[0] === "password" && issue.code === "too_small",
+        ),
+      );
+  }
+});
+
 test("signup rejects invalid profile data, mismatched passwords and privilege fields", () => {
   for (const change of [
     { name: " " },

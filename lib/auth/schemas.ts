@@ -30,7 +30,7 @@ export const customerSignupInput = z
       ),
     password: z
       .string()
-      .min(12, "Use at least 12 characters for your password.")
+      .min(6, "Use at least 6 characters for your password.")
       .refine(
         (value) => new TextEncoder().encode(value).length <= 72,
         "Keep your password within 72 bytes.",

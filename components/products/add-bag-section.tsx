@@ -1,10 +1,11 @@
 "use client";
 
-import { useRef, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { Heart, ShoppingBag } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import { useCartStore } from "@/lib/cart-store";
-import { useWishlistStore } from "@/lib/wishlist-store";
+import { useFavorites } from "@/lib/use-favorites";
+import { useFavoriteArrivals } from "@/lib/favorite-arrival-store";
 import type { Product } from "@/types/product";
 
 type IconFlight = {
@@ -30,15 +31,19 @@ export default function AddToBagSection({ product }: { product: Product }) {
   const outOfStock = product.stock === 0;
   const atStockLimit =
     product.stock !== undefined && quantityInBag >= product.stock;
-  const isFavorite = useWishlistStore((state) =>
-    state.favoriteIds.includes(product.id),
-  );
-  const toggleFavorite = useWishlistStore((state) => state.toggleFavorite);
+  const favorites = useFavorites();
+  const isFavorite = favorites.favoriteIds.includes(product.id);
+  const customerId = favorites.customerId;
 
-  const startFlight = (
-    event: MouseEvent<HTMLButtonElement>,
-    kind: IconFlight["kind"],
-  ) => {
+  useEffect(
+    () => () => {
+      if (customerId)
+        useFavoriteArrivals.getState().release(customerId, product.id);
+    },
+    [customerId, product.id],
+  );
+
+  const startFlight = (button: HTMLButtonElement, kind: IconFlight["kind"]) => {
     if (reduceMotion) return;
 
     const isMobile = window.matchMedia("(max-width: 767px)").matches;
@@ -53,11 +58,13 @@ export default function AddToBagSection({ product }: { product: Product }) {
     const target = document.querySelector<HTMLElement>(selector);
     if (!target) return;
 
-    const buttonRect = event.currentTarget.getBoundingClientRect();
+    const buttonRect = button.getBoundingClientRect();
     const targetRect = target.getBoundingClientRect();
     const x = buttonRect.left + buttonRect.width / 2;
     const y = buttonRect.top + buttonRect.height / 2;
     const id = ++nextFlightId.current;
+    if (kind === "favorite" && customerId)
+      useFavoriteArrivals.getState().hold(customerId, product.id);
 
     setFlights((current) => [
       ...current,
@@ -76,25 +83,33 @@ export default function AddToBagSection({ product }: { product: Product }) {
     addItem(product);
     setAdded(true);
     setStatusMessage(`${product.name} added to bag`);
-    startFlight(event, "bag");
+    startFlight(event.currentTarget, "bag");
   };
 
   const handleFavorite = (event: MouseEvent<HTMLButtonElement>) => {
-    toggleFavorite(product.id);
-    setStatusMessage(
-      isFavorite
-        ? `${product.name} removed from favorites`
-        : `${product.name} added to favorites`,
-    );
-    if (!isFavorite) startFlight(event, "favorite");
+    const button = event.currentTarget;
+    if (!isFavorite && favorites.authenticated) startFlight(button, "favorite");
+    favorites.setFavorite(product.id, !isFavorite, () => {
+      setStatusMessage(
+        isFavorite
+          ? `${product.name} removed from favorites`
+          : `${product.name} added to favorites`,
+      );
+    });
   };
 
   return (
-    <div className="px-3 w-full flex justify-between loubag-font gap-4 pt-4 md:pt-8">
+    <div className="px-3 w-full flex flex-wrap justify-between loubag-font gap-4 pt-4 md:pt-8">
       <button
         type="button"
         aria-label={isFavorite ? "Remove from favorites" : "Add to favorites"}
         aria-pressed={isFavorite}
+        disabled={
+          favorites.isPending ||
+          favorites.isSaving ||
+          !!favorites.error ||
+          flights.some((flight) => flight.kind === "favorite")
+        }
         onClick={handleFavorite}
         className="w-14 h-14 md:w-16 md:h-16  rounded-full border-2 border-primary flex items-center justify-center hover:bg-secondary transition-colors"
       >
@@ -125,6 +140,18 @@ export default function AddToBagSection({ product }: { product: Product }) {
       <span className="sr-only" role="status">
         {statusMessage}
       </span>
+      {(favorites.error || favorites.mutationError) && (
+        <p role="alert" className="w-full text-sm text-red-700">
+          {(favorites.error || favorites.mutationError)?.message}
+          <button
+            type="button"
+            className="ml-2 underline"
+            onClick={() => void favorites.retry()}
+          >
+            Retry
+          </button>
+        </p>
+      )}
       {flights.map(({ id, kind, x, y, distanceX, distanceY }) => (
         <motion.span
           key={id}
@@ -140,11 +167,13 @@ export default function AddToBagSection({ product }: { product: Product }) {
             opacity: [0, 1, 1, 0],
           }}
           transition={{ duration: 0.7, ease: "easeInOut" }}
-          onAnimationComplete={() =>
+          onAnimationComplete={() => {
+            if (kind === "favorite" && customerId)
+              useFavoriteArrivals.getState().release(customerId, product.id);
             setFlights((current) =>
               current.filter((flight) => flight.id !== id),
-            )
-          }
+            );
+          }}
         >
           {kind === "favorite" ? (
             <Heart className="size-6 fill-current" />

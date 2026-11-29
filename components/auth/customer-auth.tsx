@@ -265,10 +265,10 @@ export default function CustomerAuth({
                         }
                         placeholder={
                           signup
-                            ? "Make it at least 12 characters"
+                            ? "Make it at least 6 characters"
                             : "Your password"
                         }
-                        minLength={signup ? 12 : 1}
+                        minLength={signup ? 6 : 1}
                         maxLength={signup ? 72 : 1024}
                         aria-describedby={signup ? "password-hint" : undefined}
                         required
@@ -290,7 +290,7 @@ export default function CustomerAuth({
                     </div>
                     {signup && (
                       <p id="password-hint" className={styles.hint}>
-                        Use 12 or more characters. Never share your password.
+                        Use 6 or more characters. Never share your password.
                       </p>
                     )}
                   </div>

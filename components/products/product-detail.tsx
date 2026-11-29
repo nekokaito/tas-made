@@ -10,12 +10,13 @@ import {
 import Link from "next/link";
 import Image from "next/image";
 import { selectCartItemCount, useCartStore } from "@/lib/cart-store";
-import { selectWishlistCount, useWishlistStore } from "@/lib/wishlist-store";
+import { useFavorites } from "@/lib/use-favorites";
 import AddToBagSection from "@/components/products/add-bag-section";
 import RelatedProducts from "@/components/products/related-products";
 import CatalogState from "@/components/products/catalog-state";
 import { useCatalog } from "@/lib/use-catalog";
 import type { Product } from "@/types/product";
+import BagTrigger from "@/components/share/bag-trigger";
 
 export default function ProductDetail({
   productId,
@@ -31,7 +32,7 @@ export default function ProductDetail({
     productCode ? item.productCode === productCode : item.id === productId,
   );
   const itemCount = useCartStore(selectCartItemCount);
-  const favoriteCount = useWishlistStore(selectWishlistCount);
+  const favoriteCount = useFavorites().displayCount;
 
   const facebookUserId = process.env.NEXT_PUBLIC_FACEBOOK_USER_ID;
   const instagramUserId = process.env.NEXT_PUBLIC_INSTAGRAM_USER_ID;
@@ -77,8 +78,7 @@ export default function ProductDetail({
                 </span>
               )}
             </Link>
-            <Link
-              href="/bag"
+            <BagTrigger
               data-bag-target="product"
               aria-label={`View bag, ${itemCount} ${itemCount === 1 ? "item" : "items"}`}
               className="relative bg-accent text-primary-foreground hover:opacity-90 rounded-full px-2 py-2"
@@ -92,7 +92,7 @@ export default function ProductDetail({
                   {itemCount}
                 </span>
               )}
-            </Link>
+            </BagTrigger>
           </div>
         </div>
       </header>

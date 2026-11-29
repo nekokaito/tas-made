@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { syncDialogCursor } from "@/lib/dialog-cursor";
 
 const interactive = 'a[href],button,input,select,textarea,summary,[role="button"],[role="link"],[role="tab"],[role="checkbox"],[role="switch"],[data-cursor="hover"]';
 const draggable = '[draggable="true"],[data-cursor="drag"]';
@@ -13,6 +14,14 @@ export default function SakuraCursor() {
     cursor.id = "sakura-pixel-cursor";
     cursor.setAttribute("aria-hidden", "true");
     document.body.appendChild(cursor);
+    const layerObserver = new MutationObserver(() => syncDialogCursor(cursor));
+    layerObserver.observe(document.body, {
+      attributes: true,
+      attributeFilter: ["open"],
+      childList: true,
+      subtree: true,
+    });
+    syncDialogCursor(cursor);
     let ready = false;
     let disposed = false;
     let dragging = false;
@@ -29,8 +38,13 @@ export default function SakuraCursor() {
     }
 
     function track(event: PointerEvent) {
-      if (!ready || event.pointerType !== "mouse" || !media.matches) {
+      if (event.pointerType !== "mouse" || !media.matches) {
         hide();
+        return;
+      }
+      if (!ready) {
+        hide();
+        lastPointer = event;
         return;
       }
       lastPointer = event;
@@ -89,7 +103,7 @@ export default function SakuraCursor() {
           image.src = "/cursors/sakura/" + name + "-" + suffix;
         })),
       ),
-    ).then(() => { if (!disposed) ready = true; }).catch(() => { /* Native fallback on asset failure. */ });
+    ).then(() => { if (!disposed) { ready = true; refresh(); } }).catch(() => { /* Native fallback on asset failure. */ });
 
     window.addEventListener("pointermove", track, { passive: true });
     window.addEventListener("pointerover", track, { passive: true });
@@ -107,6 +121,7 @@ export default function SakuraCursor() {
     media.addEventListener("change", hide);
     return () => {
       disposed = true;
+      layerObserver.disconnect();
       hide();
       cursor.remove();
       window.removeEventListener("pointermove", track);

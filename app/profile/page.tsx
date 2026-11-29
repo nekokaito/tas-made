@@ -44,9 +44,6 @@ export default async function ProfilePage() {
   const { customer } = session;
   return (
     <main className="mx-auto max-w-4xl px-4 py-10 pb-32 text-[#61364e] sm:px-8 sm:py-16">
-      <p className="mb-4 flex items-center gap-2 text-xs tracking-widest">
-        <Flower2 size={16} aria-hidden="true" /> YOUR LITTLE CORNER
-      </p>
       <h1 className="loubag-font break-words text-3xl sm:text-5xl">
         Hello, {customer.name}.
       </h1>

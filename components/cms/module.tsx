@@ -42,6 +42,7 @@ import {
   type CmsRow,
 } from "./client";
 import type { Json } from "@/types/database";
+import type { ProductDraft } from "@/lib/cms/product-draft";
 
 const columns: Record<string, string[]> = {
   products: [
@@ -376,6 +377,7 @@ export function CmsModule({ section }: { section: string }) {
   } | null>(null);
   const [deleting, setDeleting] = useState<CmsRow | null>(null);
   const [notice, setNotice] = useState("");
+  const [productDraft, setProductDraft] = useState<ProductDraft | null>(null);
   useEffect(() => {
     const timer = setTimeout(() => {
       setQ(search);
@@ -440,6 +442,7 @@ export function CmsModule({ section }: { section: string }) {
       );
     },
     onSuccess: async (_result, variables) => {
+      if (section === "products" && !variables.row) setProductDraft(null);
       setSelected(null);
       setDeleting(null);
       setNotice(variables.remove ? "Deleted successfully." : "Changes saved.");
@@ -968,7 +971,9 @@ export function CmsModule({ section }: { section: string }) {
           <DialogDescription className="mt-2 text-sm text-muted-foreground">
             {selected?.mode === "view"
               ? "Review the latest saved details."
-              : "Review your changes before saving."}
+              : section === "products" && !selected?.row
+                ? "Your draft is kept when you close this dialog while staying on this page."
+                : "Review your changes before saving."}
           </DialogDescription>
           {selected?.row && detail.isPending && (
             <p role="status" className="mt-4">
@@ -1010,6 +1015,10 @@ export function CmsModule({ section }: { section: string }) {
                   key={row?.id || "new"}
                   section={section}
                   row={row}
+                  draft={section === "products" && !row ? productDraft : null}
+                  onDraftChange={
+                    section === "products" && !row ? setProductDraft : undefined
+                  }
                   busy={mutation.isPending}
                   error={mutation.error?.message || ""}
                   onCancel={() => setSelected(null)}

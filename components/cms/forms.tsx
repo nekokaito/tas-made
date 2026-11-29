@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { ImagePlus, Upload } from "lucide-react";
 import Image from "next/image";
 import { useQuery } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
@@ -11,6 +12,10 @@ import {
   PRODUCT_DESCRIPTION_MAX_LENGTH,
 } from "@/lib/cms/schemas";
 import { cmsApi, type CmsList, type CmsRow } from "./client";
+import { readProductDraft, type ProductDraft } from "@/lib/cms/product-draft";
+import { commitProductTags } from "@/lib/cms/product-tags";
+import { ProductTags } from "./product-tags";
+import { productImageError } from "@/lib/cms/product-image";
 
 const control =
   "min-h-10 w-full rounded-lg border bg-white px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -52,7 +57,8 @@ function Check({
     </label>
   );
 }
-const text = (row: CmsRow | null, key: string) => String(row?.[key] ?? "");
+const text = (row: Record<string, unknown> | null, key: string) =>
+  String(row?.[key] ?? "");
 
 async function loadCategories() {
   const rows: CmsRow[] = [];
@@ -72,6 +78,8 @@ export function CmsForm({
   error,
   onSubmit,
   onCancel,
+  draft = null,
+  onDraftChange,
 }: {
   section: string;
   row: CmsRow | null;
@@ -79,20 +87,42 @@ export function CmsForm({
   error: string;
   onSubmit: (data: FormData | Record<string, unknown>) => void;
   onCancel: () => void;
+  draft?: ProductDraft | null;
+  onDraftChange?: (draft: ProductDraft) => void;
 }) {
   const categories = useQuery({
     queryKey: ["cms", "category-options"],
     queryFn: loadCategories,
     enabled: section === "products",
   });
-  const [file, setFile] = useState<File | null>(null);
-  const [preview, setPreview] = useState("");
+  const values = draft?.values ?? row;
+  const imageHintId = useId();
+  const formRef = useRef<HTMLFormElement>(null);
+  const [tags, setTags] = useState<string[]>(() =>
+    Array.isArray(values?.tags)
+      ? values.tags.map(String)
+      : text(values, "tags")
+          .split(",")
+          .map((tag) => tag.trim())
+          .filter(Boolean),
+  );
+  const [tagInput, setTagInput] = useState(text(values, "tag_input"));
+  const [tagError, setTagError] = useState("");
+  const [file, setFile] = useState<File | null>(draft?.file ?? null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const dragDepth = useRef(0);
+  const [draggingImage, setDraggingImage] = useState(false);
+  const [imageError, setImageError] = useState("");
+  const imageRef = useRef<HTMLImageElement>(null);
+  const image = text(row, "image_url");
   useEffect(() => {
+    const url = file ? URL.createObjectURL(file) : image;
+    if (imageRef.current) imageRef.current.src = url;
     return () => {
-      if (preview) URL.revokeObjectURL(preview);
+      if (file) URL.revokeObjectURL(url);
     };
-  }, [preview]);
-  const [name, setName] = useState(text(row, "name"));
+  }, [file, image]);
+  const [name, setName] = useState(text(values, "name"));
   const [slug, setSlug] = useState(text(row, "slug"));
   const [action, setAction] = useState(
     section === "custom-orders"
@@ -101,26 +131,67 @@ export function CmsForm({
         ? "completed"
         : "verified",
   );
-  const image = preview || text(row, "image_url");
+  const changeTags = (nextTags: string[], input: string, error = "") => {
+    setTags(nextTags);
+    setTagInput(input);
+    setTagError(error);
+    if (onDraftChange && formRef.current) {
+      const form = new FormData(formRef.current);
+      form.set("tags", nextTags.join(","));
+      form.set("tag_input", input);
+      onDraftChange(readProductDraft(form, file));
+    }
+  };
+  const selectImage = (files: File[]) => {
+    if (busy) return;
+    const error = productImageError(files);
+    setImageError(error);
+    // Keep the File in state for both picker and drop selections. Clearing the
+    // native input prevents an older picker selection from overwriting a drop.
+    if (fileInput.current) fileInput.current.value = "";
+    if (error) return;
+    const next = files[0];
+    setFile(next);
+    if (onDraftChange && formRef.current) {
+      const form = new FormData(formRef.current);
+      form.delete("image");
+      onDraftChange(readProductDraft(form, next));
+    }
+  };
   return (
     <form
+      ref={formRef}
       className="mt-6 space-y-4"
+      onChange={(event) => {
+        if (!onDraftChange) return;
+        const target = event.target;
+        if (
+          target instanceof HTMLInputElement &&
+          ["tag_input", "image"].includes(target.name)
+        )
+          return;
+        onDraftChange(
+          readProductDraft(new FormData(event.currentTarget), file),
+        );
+      }}
       onSubmit={(event) => {
         event.preventDefault();
         const form = new FormData(event.currentTarget);
         let data: Record<string, unknown>;
         switch (section) {
           case "products": {
+            const committed = commitProductTags(tags, tagInput);
+            if (committed.error) {
+              setTagError(committed.error);
+              return;
+            }
             data = {
               name: form.get("name"),
               category_id: form.get("category_id"),
               description: form.get("description"),
               price: Number(form.get("price")),
               stock: Number(form.get("stock")),
-              tags: String(form.get("tags"))
-                .split(",")
-                .map((tag) => tag.trim())
-                .filter(Boolean),
+              tags: committed.tags,
               bestseller: form.has("bestseller"),
               is_active: form.has("is_active"),
               ...(row ? { updated_at: row.updated_at } : {}),
@@ -217,7 +288,7 @@ export function CmsForm({
                 className={control}
                 name="category_id"
                 required
-                defaultValue={text(row, "category_id")}
+                defaultValue={text(values, "category_id")}
                 disabled={categories.isPending || categories.isError}
               >
                 <option value="">Choose a category</option>
@@ -259,7 +330,7 @@ export function CmsForm({
                   max="99999999.99"
                   step="0.01"
                   required
-                  defaultValue={text(row, "price")}
+                  defaultValue={text(values, "price")}
                 />
               </Field>
               <Field title="Stock">
@@ -270,37 +341,121 @@ export function CmsForm({
                   max="2147483647"
                   step="1"
                   required
-                  defaultValue={row ? text(row, "stock") : "0"}
+                  defaultValue={values ? text(values, "stock") : "0"}
                 />
               </Field>
             </div>
-            <Field title="Product image">
-              <Input
-                name="image"
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                required={!row}
-                onChange={(event) => {
-                  const next = event.target.files?.[0] || null;
-                  setFile(next);
-                  setPreview(next ? URL.createObjectURL(next) : "");
+            <div className="space-y-2">
+              <p className="text-sm font-medium">Product image</p>
+              <label
+                className={`group relative flex cursor-pointer flex-col items-center gap-4 rounded-2xl border-2 border-dashed p-5 text-center transition-colors hover:border-[#9575ad] hover:bg-[#f4eef9] focus-within:border-[#9575ad] focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 sm:flex-row sm:text-left ${draggingImage ? "border-[#9575ad] bg-[#efe5f7] ring-2 ring-[#d8cce4]" : "border-[#d8cce4] bg-[#faf7fd]"}`}
+                onDragEnter={(event) => {
+                  if (!event.dataTransfer.types.includes("Files")) return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  if (busy) return;
+                  dragDepth.current++;
+                  setDraggingImage(true);
                 }}
-              />
-            </Field>
-            <p className="text-xs text-muted-foreground">
-              One JPEG, PNG, or WebP image, up to 4 MiB. The current image stays
-              until changes are saved.
-            </p>
-            {image && (
-              <Image
-                src={image}
-                alt="Product image preview"
-                width={200}
-                height={180}
-                unoptimized
-                className="h-40 w-full rounded-lg object-contain bg-[#faf9fc]"
-              />
-            )}
+                onDragOver={(event) => {
+                  if (!event.dataTransfer.types.includes("Files")) return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  event.dataTransfer.dropEffect = busy ? "none" : "copy";
+                }}
+                onDragLeave={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  dragDepth.current = Math.max(0, dragDepth.current - 1);
+                  if (!dragDepth.current) setDraggingImage(false);
+                }}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  dragDepth.current = 0;
+                  setDraggingImage(false);
+                  selectImage(Array.from(event.dataTransfer.files));
+                }}
+              >
+                <input
+                  ref={fileInput}
+                  name="image"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  required={!row && !file}
+                  aria-label={
+                    file || image
+                      ? "Replace product image"
+                      : "Upload product image"
+                  }
+                  aria-describedby={`${imageHintId}${imageError ? ` ${imageHintId}-error` : ""}`}
+                  aria-invalid={!!imageError}
+                  className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
+                  onChange={(event) => {
+                    const files = Array.from(event.target.files || []);
+                    if (files.length) selectImage(files);
+                  }}
+                />
+                {file || image ? (
+                  <Image
+                    ref={imageRef}
+                    src={image || "/placeholder.svg"}
+                    alt="Product image preview"
+                    width={112}
+                    height={112}
+                    unoptimized
+                    className="size-28 shrink-0 rounded-xl border border-[#e7dfee] bg-white object-contain p-1 shadow-sm"
+                  />
+                ) : (
+                  <span className="flex size-16 shrink-0 items-center justify-center rounded-2xl border border-[#e7dfee] bg-white text-[#88709d] shadow-sm">
+                    <ImagePlus size={28} strokeWidth={1.5} aria-hidden="true" />
+                  </span>
+                )}
+                <span className="min-w-0 space-y-2">
+                  <span className="block text-sm font-semibold text-[#493657]">
+                    {draggingImage
+                      ? "Drop your image here"
+                      : file || image
+                        ? "Your product photo"
+                        : "Add a product photo"}
+                  </span>
+                  <span className="block break-all text-xs leading-relaxed text-muted-foreground">
+                    {file ? (
+                      <>Selected image: {file.name}</>
+                    ) : image ? (
+                      "Choose a new photo to replace this image."
+                    ) : (
+                      "Choose a clear photo that shows your handmade details."
+                    )}
+                  </span>
+                  {file && (
+                    <span className="block text-xs text-muted-foreground">
+                      {(file.size / 1024 / 1024).toFixed(2)} MiB selected
+                    </span>
+                  )}
+                  <span className="inline-flex items-center gap-2 rounded-full border border-[#ddd0e7] bg-white px-4 py-2 text-xs font-medium text-[#6f5085] shadow-sm group-hover:border-[#bca4cf]">
+                    <Upload size={14} aria-hidden="true" />
+                    {file || image ? "Replace image" : "Browse files"}
+                  </span>
+                </span>
+              </label>
+              <p
+                id={imageHintId}
+                className="text-xs leading-relaxed text-muted-foreground"
+              >
+                Drag and drop one image, or browse files. JPEG, PNG or WebP · Up
+                to 4 MiB. The current image stays until changes are saved.
+              </p>
+              {imageError && (
+                <p
+                  id={`${imageHintId}-error`}
+                  role="alert"
+                  className="text-sm text-red-700"
+                >
+                  {imageError}
+                </p>
+              )}
+            </div>
             <Field
               title={`Description (max ${PRODUCT_DESCRIPTION_MAX_LENGTH} characters)`}
             >
@@ -309,26 +464,24 @@ export function CmsForm({
                 name="description"
                 rows={4}
                 maxLength={PRODUCT_DESCRIPTION_MAX_LENGTH}
-                defaultValue={text(row, "description")}
+                defaultValue={text(values, "description")}
               />
             </Field>
-            <Field title="Tags (separate with commas)">
-              <Input
-                name="tags"
-                defaultValue={
-                  Array.isArray(row?.tags) ? row.tags.join(", ") : ""
-                }
-              />
-            </Field>
+            <ProductTags
+              tags={tags}
+              input={tagInput}
+              error={tagError}
+              onChange={changeTags}
+            />
             <Check
               name="bestseller"
               title="Feature as a best seller"
-              checked={!!row?.bestseller}
+              checked={!!values?.bestseller}
             />
             <Check
               name="is_active"
               title="Active product"
-              checked={row ? !!row.is_active : true}
+              checked={values ? !!values.is_active : true}
             />
           </>
         )}
@@ -538,7 +691,7 @@ export function CmsForm({
           onClick={onCancel}
           disabled={busy}
         >
-          Cancel
+          {onDraftChange ? "Close" : "Cancel"}
         </Button>
         <Button
           type="submit"

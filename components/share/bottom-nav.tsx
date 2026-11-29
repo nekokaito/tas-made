@@ -12,12 +12,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
 import { selectCartItemCount, useCartStore } from "@/lib/cart-store";
-import { selectWishlistCount, useWishlistStore } from "@/lib/wishlist-store";
+import { useFavorites } from "@/lib/use-favorites";
+import CustomerAvatar from "@/components/auth/customer-avatar";
+import BagTrigger from "./bag-trigger";
 
 export default function BottomNav() {
   const pathname = usePathname();
   const itemCount = useCartStore(selectCartItemCount);
-  const favoriteCount = useWishlistStore(selectWishlistCount);
+  const favoriteCount = useFavorites().displayCount;
 
   const navItems = [
     { href: "/", icon: Home },
@@ -34,23 +36,8 @@ export default function BottomNav() {
         {navItems.map(({ href, icon: Icon }) => {
           const active = pathname === href;
 
-          return (
-            <Link
-              key={href}
-              href={href}
-              data-bag-target={href === "/bag" ? "mobile" : undefined}
-              data-favorite-target={href === "/wishlist" ? "mobile" : undefined}
-              aria-label={
-                href === "/custom-order"
-                  ? "Custom orders"
-                  : href === "/bag"
-                    ? `View bag, ${itemCount} ${itemCount === 1 ? "item" : "items"}`
-                    : href === "/wishlist"
-                      ? `View favorites, ${favoriteCount} ${favoriteCount === 1 ? "item" : "items"}`
-                      : undefined
-              }
-              className="relative flex flex-col items-center gap-1"
-            >
+          const content = (
+            <>
               {/* animated background circle */}
               {active && (
                 <motion.div
@@ -62,11 +49,15 @@ export default function BottomNav() {
 
               {/* icon */}
               <div className="w-10 h-10 flex items-center justify-center relative z-10">
-                <Icon
-                  className={`w-5 h-5 transition-colors ${
-                    active ? "text-primary-foreground" : "text-foreground"
-                  }`}
-                />
+                {href === "/profile" ? (
+                  <CustomerAvatar />
+                ) : (
+                  <Icon
+                    className={`w-5 h-5 transition-colors ${
+                      active ? "text-primary-foreground" : "text-foreground"
+                    }`}
+                  />
+                )}
                 {href === "/bag" && itemCount > 0 && (
                   <span
                     aria-hidden="true"
@@ -84,6 +75,36 @@ export default function BottomNav() {
                   </span>
                 )}
               </div>
+            </>
+          );
+          if (href === "/bag")
+            return (
+              <BagTrigger
+                key={href}
+                data-bag-target="mobile"
+                aria-label={`View bag, ${itemCount} ${itemCount === 1 ? "item" : "items"}`}
+                className="relative flex flex-col items-center gap-1"
+              >
+                {content}
+              </BagTrigger>
+            );
+          return (
+            <Link
+              key={href}
+              href={href}
+              data-favorite-target={href === "/wishlist" ? "mobile" : undefined}
+              aria-label={
+                href === "/custom-order"
+                  ? "Custom orders"
+                  : href === "/wishlist"
+                    ? `View favorites, ${favoriteCount} ${favoriteCount === 1 ? "item" : "items"}`
+                    : href === "/profile"
+                      ? "Your profile"
+                      : undefined
+              }
+              className="relative flex flex-col items-center gap-1"
+            >
+              {content}
             </Link>
           );
         })}
