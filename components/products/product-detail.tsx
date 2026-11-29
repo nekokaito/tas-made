@@ -107,6 +107,7 @@ export default function ProductDetail({
             sizes="(min-width: 1280px) 584px, (min-width: 1024px) calc((100vw - 112px) / 2), (min-width: 768px) calc(100vw - 64px), calc(100vw - 32px)"
             width={1000}
             height={1000}
+            unoptimized
             priority
           />
           {product.isBestSeller && (

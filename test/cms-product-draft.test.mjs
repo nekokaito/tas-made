@@ -75,6 +75,7 @@ test("product drafts preserve partial raw fields, unchecked options and the sele
     assert.match(empty, /aria-label="Upload product image"/);
     assert.match(empty, /Browse files/);
     assert.match(empty, /Up to 4 MiB/);
+    assert.match(empty, /Choose your own 1000 × 1000 crop/);
   } finally {
     cache.clear();
   }

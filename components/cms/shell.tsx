@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowUpRight,
   Bell,
@@ -54,7 +53,6 @@ export function CmsShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const cache = useQueryClient();
   const [menuOpen, setMenuOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -99,7 +97,6 @@ export function CmsShell({
             setError("");
             try {
               await cmsApi("session", { method: "DELETE" });
-              cache.removeQueries({ queryKey: ["cms"] });
               router.replace("/cms/login");
               router.refresh();
             } catch (error) {

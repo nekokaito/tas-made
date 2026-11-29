@@ -1,4 +1,5 @@
 "use client";
+import { notifySessionChanged } from "./session-store";
 
 export async function authRequest<T>(
   path: string,
@@ -9,6 +10,14 @@ export async function authRequest<T>(
     cache: "no-store",
   });
   const data = await response.json();
+  if (
+    response.status === 401 ||
+    (response.ok &&
+      ["session", "signup"].includes(path) &&
+      options.method &&
+      options.method !== "GET")
+  )
+    notifySessionChanged();
   if (!response.ok)
     throw new Error(
       data.error || "We couldn't complete that request. Please try again.",

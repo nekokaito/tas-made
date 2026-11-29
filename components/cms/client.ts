@@ -1,4 +1,5 @@
 import type { Json } from "@/types/database";
+import { notifySessionChanged } from "@/lib/auth/session-store";
 
 export type CmsRow = { id: string; [key: string]: Json | undefined };
 export type CmsList = {
@@ -25,6 +26,14 @@ export async function cmsApi<T>(
     cache: "no-store",
   });
   const data = await response.json();
+  if (
+    response.status === 401 ||
+    (response.ok &&
+      path === "session" &&
+      options?.method &&
+      options.method !== "GET")
+  )
+    notifySessionChanged();
   if (!response.ok)
     throw new ApiError(
       response.status,

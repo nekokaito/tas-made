@@ -10,9 +10,10 @@ import { customerLoginInput } from "@/lib/auth/schemas";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  return authEndpoint(async () => ({
-    customer: (await requireCustomer()).customer,
-  }));
+  return authEndpoint(async () => {
+    const { customer, expiresAt } = await requireCustomer();
+    return { customer, expiresAt };
+  });
 }
 
 export async function POST(request: Request) {
@@ -24,7 +25,8 @@ export async function POST(request: Request) {
     const result = await supabase.auth.signInWithPassword(input);
     checkAuthError(result.error);
     try {
-      return { customer: (await requireCustomer(supabase)).customer };
+      const { customer, expiresAt } = await requireCustomer(supabase);
+      return { customer, expiresAt };
     } catch (error) {
       await signOutCustomer(supabase);
       throw error;

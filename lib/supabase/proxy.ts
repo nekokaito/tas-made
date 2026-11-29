@@ -2,12 +2,17 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseConfig } from "./config";
 import type { Database } from "@/types/database";
+import {
+  SESSION_MAX_AGE_SECONDS,
+  sessionExpiresAt,
+} from "@/lib/auth/session-policy";
 
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
   const { url, publishableKey } = getSupabaseConfig();
 
   const supabase = createServerClient<Database>(url, publishableKey, {
+    cookieOptions: { maxAge: SESSION_MAX_AGE_SECONDS },
     cookies: {
       getAll() {
         return request.cookies.getAll();
@@ -27,7 +32,15 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  await supabase.auth.getClaims();
+  const { data } = await supabase.auth.getClaims();
+  if (data) {
+    const expiresAt = sessionExpiresAt(data.claims);
+    if (!expiresAt || expiresAt <= Date.now()) {
+      const { error } = await supabase.auth.signOut({ scope: "local" });
+      if (error)
+        console.error("Expired session cleanup failed", { code: error.code });
+    }
+  }
 
   return response;
 }

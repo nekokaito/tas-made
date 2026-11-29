@@ -1,17 +1,14 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { LogOut } from "lucide-react";
 import { authRequest } from "@/lib/auth/client";
 
 export default function SignOut() {
   const router = useRouter();
-  const cache = useQueryClient();
   const mutation = useMutation({
     mutationFn: () => authRequest("session", { method: "DELETE" }),
     onSuccess: () => {
-      cache.removeQueries({ queryKey: ["customer"] });
-      cache.removeQueries({ queryKey: ["cms"] });
       router.replace("/login");
       router.refresh();
     },

@@ -16,6 +16,7 @@ import { readProductDraft, type ProductDraft } from "@/lib/cms/product-draft";
 import { commitProductTags } from "@/lib/cms/product-tags";
 import { ProductTags } from "./product-tags";
 import { productImageError } from "@/lib/cms/product-image";
+import { ProductImageCrop } from "./product-image-crop";
 
 const control =
   "min-h-10 w-full rounded-lg border bg-white px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -113,6 +114,7 @@ export function CmsForm({
   const dragDepth = useRef(0);
   const [draggingImage, setDraggingImage] = useState(false);
   const [imageError, setImageError] = useState("");
+  const [cropSource, setCropSource] = useState<File | null>(null);
   const imageRef = useRef<HTMLImageElement>(null);
   const image = text(row, "image_url");
   useEffect(() => {
@@ -150,8 +152,11 @@ export function CmsForm({
     // native input prevents an older picker selection from overwriting a drop.
     if (fileInput.current) fileInput.current.value = "";
     if (error) return;
-    const next = files[0];
+    setCropSource(files[0]);
+  };
+  const applyImageCrop = (next: File) => {
     setFile(next);
+    setCropSource(null);
     if (onDraftChange && formRef.current) {
       const form = new FormData(formRef.current);
       form.delete("image");
@@ -176,6 +181,7 @@ export function CmsForm({
       }}
       onSubmit={(event) => {
         event.preventDefault();
+        if (cropSource) return;
         const form = new FormData(event.currentTarget);
         let data: Record<string, unknown>;
         switch (section) {
@@ -404,7 +410,7 @@ export function CmsForm({
                     width={112}
                     height={112}
                     unoptimized
-                    className="size-28 shrink-0 rounded-xl border border-[#e7dfee] bg-white object-contain p-1 shadow-sm"
+                    className="size-28 shrink-0 rounded-xl border border-[#e7dfee] bg-white object-cover shadow-sm"
                   />
                 ) : (
                   <span className="flex size-16 shrink-0 items-center justify-center rounded-2xl border border-[#e7dfee] bg-white text-[#88709d] shadow-sm">
@@ -444,7 +450,8 @@ export function CmsForm({
                 className="text-xs leading-relaxed text-muted-foreground"
               >
                 Drag and drop one image, or browse files. JPEG, PNG or WebP · Up
-                to 4 MiB. The current image stays until changes are saved.
+                to 4 MiB. Choose your own 1000 × 1000 crop before uploading. The
+                current image stays until changes are saved.
               </p>
               {imageError && (
                 <p
@@ -704,6 +711,13 @@ export function CmsForm({
           {busy ? "Saving…" : "Save changes"}
         </Button>
       </div>
+      {cropSource && (
+        <ProductImageCrop
+          file={cropSource}
+          onConfirm={applyImageCrop}
+          onCancel={() => setCropSource(null)}
+        />
+      )}
     </form>
   );
 }

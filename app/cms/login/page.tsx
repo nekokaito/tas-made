@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import { LockKeyhole } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,7 +10,6 @@ import { cmsApi } from "@/components/cms/client";
 
 export default function CmsLogin() {
   const router = useRouter();
-  const cache = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   return (
@@ -45,7 +43,6 @@ export default function CmsLogin() {
                   password: form.get("password"),
                 }),
               });
-              cache.removeQueries({ queryKey: ["cms"] });
               router.replace("/cms/dashboard");
               router.refresh();
             } catch (error) {

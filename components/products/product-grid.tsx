@@ -1,6 +1,7 @@
 "use client";
 
 import { productHref } from "@/lib/product-url";
+import { productGridImageLoader } from "@/lib/product-images";
 
 import Link from "next/link";
 import Image from "next/image";
@@ -28,6 +29,7 @@ export default function ProductGrid({ products }: ProductGridProps) {
             >
               <div className="relative aspect-square bg-muted overflow-hidden">
                 <Image
+                  loader={productGridImageLoader}
                   src={product.image || "/placeholder.svg"}
                   alt={product.name}
                   fill

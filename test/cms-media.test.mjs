@@ -4,14 +4,16 @@ import { Writable } from "node:stream";
 let failUpload = false;
 let failDelete = false;
 let destroyed = [];
+let uploadOptions;
 let log;
 const publicId = "tasmade/products/00000000-0000-4000-8000-000000000001";
 mock.module("server-only", () => ({}));
 mock.module("../lib/cloudinary.ts", () => ({
   getCloudinary: () => ({
     uploader: {
-      upload_stream: (_options, done) =>
-        new Writable({
+      upload_stream: (options, done) => {
+        uploadOptions = options;
+        return new Writable({
           write(_chunk, _encoding, callback) {
             callback();
           },
@@ -27,7 +29,8 @@ mock.module("../lib/cloudinary.ts", () => ({
             );
             callback();
           },
-        }),
+        });
+      },
       destroy: async (id) => {
         destroyed.push(id);
         if (failDelete) throw new Error("Local deletion failure");
@@ -47,6 +50,7 @@ beforeEach(() => {
   failUpload = false;
   failDelete = false;
   destroyed = [];
+  uploadOptions = undefined;
   log = spyOn(console, "error").mockImplementation(() => {});
 });
 afterEach(() => log.mockRestore());
@@ -62,10 +66,12 @@ test("rejects unsupported content and oversized images before upload", async () 
       new File([new Uint8Array(4 * 1024 * 1024 + 1)], "image.png"),
     ),
   ).rejects.toMatchObject({ status: 413 });
+  expect(uploadOptions).toBeUndefined();
 });
 test("server upload reports successful assets and recoverable errors", async () => {
   const image = new File([new Uint8Array([255, 216, 255, 0])], "image.jpg");
   expect((await uploadProductImage(image)).public_id).toBe(publicId);
+  expect(uploadOptions.transformation).toBeUndefined();
   failUpload = true;
   await expect(uploadProductImage(image)).rejects.toMatchObject({
     status: 502,

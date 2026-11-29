@@ -1,6 +1,7 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { AuthError } from "./http";
+import { requireSession } from "./session";
 
 export async function requireCustomer(
   supabase?: Awaited<ReturnType<typeof createClient>>,
@@ -15,6 +16,7 @@ export async function requireCustomer(
       );
     throw new AuthError(401, "Sign in to your customer account.");
   }
+  const expiresAt = await requireSession(client, data.user.id);
   // RLS hides blocked customers and enforces admin/customer separation.
   const profile = await client
     .from("users")
@@ -31,7 +33,7 @@ export async function requireCustomer(
       403,
       "This customer account is unavailable. Please contact the store if you need help.",
     );
-  return { supabase: client, customer: profile.data };
+  return { supabase: client, customer: profile.data, expiresAt };
 }
 
 export function checkAuthError(

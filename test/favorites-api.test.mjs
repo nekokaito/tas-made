@@ -14,6 +14,15 @@ let authenticated,
   pages;
 const client = {
   auth: {
+    getClaims: async () => ({
+      data: {
+        claims: {
+          sub: customerId,
+          amr: [{ timestamp: Math.floor(Date.now() / 1000) }],
+        },
+      },
+      error: null,
+    }),
     getUser: async () => ({
       data: { user: authenticated ? { id: customerId } : null },
       error: null,

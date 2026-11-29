@@ -17,6 +17,15 @@ let authenticated,
   log;
 const client = {
   auth: {
+    getClaims: async () => ({
+      data: {
+        claims: {
+          sub: id,
+          amr: [{ timestamp: Math.floor(Date.now() / 1000) }],
+        },
+      },
+      error: null,
+    }),
     getUser: async () => ({
       data: { user: authenticated ? { id } : null },
       error: null,

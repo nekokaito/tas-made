@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useCartStore } from "@/lib/cart-store";
 import { isProductPath } from "@/lib/product-url";
+import { SessionManager } from "@/components/auth/session-manager";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(() => new QueryClient());
@@ -21,6 +22,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
   }, []);
   return (
     <QueryClientProvider client={queryClient}>
+      <SessionManager />
       {!hideNavPaths && <Header />}
       {children}
     </QueryClientProvider>

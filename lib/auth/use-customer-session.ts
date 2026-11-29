@@ -8,21 +8,24 @@ type Customer = Pick<
   "id" | "name" | "email" | "phone" | "image_url" | "created_at"
 >;
 
+export const customerSessionOptions = {
+  queryKey: ["customer", "session"],
+  queryFn: async ({ signal }: { signal: AbortSignal }) => {
+    const response = await fetch("/api/auth/session", {
+      cache: "no-store",
+      signal,
+    });
+    if (response.status === 401 || response.status === 403) return null;
+    if (!response.ok)
+      throw new Error(
+        "Your profile is unavailable. Please try again or sign in.",
+      );
+    return (await response.json()) as { customer: Customer; expiresAt: number };
+  },
+  retry: false,
+  staleTime: 60_000,
+};
+
 export function useCustomerSession() {
-  return useQuery({
-    queryKey: ["customer", "session"],
-    queryFn: async ({ signal }) => {
-      const response = await fetch("/api/auth/session", {
-        cache: "no-store",
-        signal,
-      });
-      if (response.status === 401) return null;
-      if (!response.ok)
-        throw new Error(
-          "Your profile is unavailable. Please try again or sign in.",
-        );
-      return (await response.json()) as { customer: Customer };
-    },
-    retry: false,
-  });
+  return useQuery(customerSessionOptions);
 }

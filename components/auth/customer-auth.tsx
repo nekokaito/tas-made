@@ -5,7 +5,7 @@ import gsap from "gsap";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -29,7 +29,6 @@ export default function CustomerAuth({
 }) {
   const signup = mode === "signup";
   const router = useRouter();
-  const cache = useQueryClient();
   const form = useRef<HTMLFormElement>(null);
   const root = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -84,8 +83,6 @@ export default function CustomerAuth({
       ),
     onSuccess: (data) => {
       form.current?.reset();
-      cache.removeQueries({ queryKey: ["customer"] });
-      cache.removeQueries({ queryKey: ["cms"] });
       if (!data.confirmationRequired) {
         router.replace("/profile");
         router.refresh();

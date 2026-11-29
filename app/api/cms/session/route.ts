@@ -8,8 +8,8 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   return endpoint(async () => {
-    const { admin } = await requireAdmin();
-    return { admin };
+    const { admin, expiresAt } = await requireAdmin();
+    return { admin, expiresAt };
   });
 }
 
@@ -34,8 +34,8 @@ export async function POST(request: Request) {
           : "Unable to sign in with these credentials.",
       );
     try {
-      const { admin } = await requireAdmin();
-      return { admin };
+      const { admin, expiresAt } = await requireAdmin();
+      return { admin, expiresAt };
     } catch (error) {
       const signOut = await supabase.auth.signOut({ scope: "local" });
       if (signOut.error)
