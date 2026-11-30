@@ -3,17 +3,21 @@ import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 import { RequestContact } from "../app/custom-order/request-contact";
 
-test("active requests offer Instagram and Facebook chat when cancellation is unavailable", () => {
-  for (const status of ["pending", "quoted", "accepted", "ordered"] as const) {
-    const markup = renderToStaticMarkup(<RequestContact status={status} />);
-    assert.match(markup, /change or cancel this request/);
-    assert.match(markup, /Instagram chat/);
-    assert.match(markup, /Facebook chat/);
-    assert.equal((markup.match(/target="_blank"/g) ?? []).length, 2);
-    assert.equal((markup.match(/rel="noopener noreferrer"/g) ?? []).length, 2);
-    assert.doesNotMatch(markup, /undefined|null/);
-  }
-  for (const status of ["rejected", "declined"] as const) {
+test("only accepted requests offer Instagram and Facebook chat for changes or cancellation", () => {
+  const markup = renderToStaticMarkup(<RequestContact status="accepted" />);
+  assert.match(markup, /change or cancel this request/);
+  assert.match(markup, /Instagram chat/);
+  assert.match(markup, /Facebook chat/);
+  assert.equal((markup.match(/target="_blank"/g) ?? []).length, 2);
+  assert.equal((markup.match(/rel="noopener noreferrer"/g) ?? []).length, 2);
+  assert.doesNotMatch(markup, /undefined|null/);
+  for (const status of [
+    "pending",
+    "quoted",
+    "ordered",
+    "rejected",
+    "declined",
+  ] as const) {
     assert.equal(renderToStaticMarkup(<RequestContact status={status} />), "");
   }
 });

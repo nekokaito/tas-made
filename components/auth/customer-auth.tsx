@@ -98,7 +98,7 @@ export default function CustomerAuth({
         <Link href="/" className={`${styles.brand} loubag-font`}>
           tas made<span>.</span>
         </Link>
-        <Link href="/products" className={styles.back}>
+        <Link href="/products" className="back-button">
           <ArrowLeft size={16} aria-hidden="true" /> Back to the shop
         </Link>
       </header>

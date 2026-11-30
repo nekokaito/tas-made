@@ -1,7 +1,14 @@
 import { beforeEach, expect, mock, test } from "bun:test";
 
 mock.module("server-only", () => ({}));
-let rows, ranges, search, databaseError, selections, customerError;
+let rows,
+  ranges,
+  search,
+  databaseError,
+  selections,
+  customerError,
+  referenceProduct,
+  productError;
 const customer = {
   id: "00000000-0000-4000-8000-000000000001",
   name: "Requesting customer",
@@ -11,7 +18,7 @@ const customer = {
 };
 const client = {
   from(table) {
-    expect(["custom_orders", "users"]).toContain(table);
+    expect(["custom_orders", "users", "products"]).toContain(table);
     let start, end;
     const query = {
       select: (columns) => {
@@ -19,7 +26,10 @@ const client = {
         return query;
       },
       eq: () => query,
-      maybeSingle: async () => ({ data: rows[0], error: null }),
+      maybeSingle: async () => ({
+        data: table === "products" ? referenceProduct : rows[0],
+        error: table === "products" ? productError : null,
+      }),
       single: async () => ({
         data: table === "users" ? customer : rows[0],
         error: table === "users" ? customerError : null,
@@ -65,6 +75,8 @@ beforeEach(() => {
   databaseError = false;
   selections = [];
   customerError = null;
+  referenceProduct = { name: "Crochet bunny", image_url: "/bunny.png" };
+  productError = null;
 });
 
 test("CMS custom requests return every database batch and allow product ID search", async () => {
@@ -121,5 +133,34 @@ test("a failed later batch fails the complete list instead of hiding older reque
     getCms(new Request("http://localhost/api/cms/custom-orders"), [
       "custom-orders",
     ]),
+  ).rejects.toMatchObject({ status: 409 });
+});
+
+test("custom request details include the linked product picture and propagate lookup failures", async () => {
+  const id = "00000000-0000-4000-8000-000000000002";
+  rows = [
+    {
+      id,
+      user_id: customer.id,
+      reference_product_id: "00000000-0000-4000-8000-000000000003",
+    },
+  ];
+  const result = await getCms(new Request("http://localhost"), [
+    "custom-orders",
+    id,
+  ]);
+  expect(result.related.product).toEqual(referenceProduct);
+  expect(selections).toContainEqual({
+    table: "products",
+    columns: "name,image_url",
+  });
+  referenceProduct = null;
+  expect(
+    (await getCms(new Request("http://localhost"), ["custom-orders", id]))
+      .related.product,
+  ).toBeNull();
+  productError = { code: "40001", message: "Product lookup failed" };
+  await expect(
+    getCms(new Request("http://localhost"), ["custom-orders", id]),
   ).rejects.toMatchObject({ status: 409 });
 });

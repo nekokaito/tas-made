@@ -7,23 +7,6 @@
   max-width: 1120px;
   margin: 0 auto;
 }
-.backHome {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  min-height: 44px;
-  padding: 0 18px;
-  border: 1px solid #cdaec1;
-  border-radius: 999px;
-  background: #fffafd;
-  color: #783c5e;
-  font-size: 13px;
-  font-weight: 600;
-  transition: background 0.2s;
-}
-.backHome:hover {
-  background: #f3e5f1;
-}
 .textButton {
   display: inline-flex;
   align-items: center;
@@ -209,8 +192,7 @@
 }
 .primaryButton:focus-visible,
 .textButton:focus-visible,
-.card:focus-visible,
-.backHome:focus-visible {
+.card:focus-visible {
   outline: 3px solid #925b79;
   outline-offset: 4px;
 }
@@ -374,7 +356,7 @@
   width: min(100%, 640px);
   height: 420px;
   overflow: hidden;
-  margin-top: 30px;
+  margin: 30px auto 0;
   border-radius: 20px;
   background: #f4e7f1;
 }
@@ -556,17 +538,23 @@
     align-items: start;
     flex-direction: column;
   }
+  .cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .card {
     display: grid;
-    grid-template-columns: 72px minmax(0, 1fr) 18px;
-    align-items: center;
-    gap: 10px;
-    padding: 10px;
+    grid-template-columns: minmax(0, 1fr) 20px;
+    min-width: 0;
+    align-items: start;
+    gap: 16px 12px;
+    padding: 14px;
     border-radius: 18px;
   }
   .cardImage {
-    width: 72px;
-    height: 72px;
+    grid-column: 1 / -1;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
     border-radius: 12px;
   }
   .cardBody .status {
@@ -575,12 +563,24 @@
     overflow-wrap: anywhere;
   }
   .cardArrow {
-    width: 18px;
+    align-self: end;
+    width: 20px;
+    margin-bottom: 2px;
     margin-right: 0;
   }
   .cardBody h3 {
     font-size: 18px;
     line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+  .cardBody p {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .cardBody small {
     overflow-wrap: anywhere;
   }
   .detailHeading {

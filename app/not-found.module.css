@@ -38,30 +38,6 @@
   line-height: 1.6;
 }
 
-.homeLink {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 48px;
-  margin-top: 30px;
-  padding: 0 22px;
-  border-radius: 999px;
-  background: #743d5a;
-  color: #fff8fb;
-  font-size: 13px;
-  font-weight: 600;
-  transition: background 0.2s ease;
-}
-
-.homeLink:hover {
-  background: #8e4f70;
-}
-
-.homeLink:focus-visible {
-  outline: 3px solid #743d5a;
-  outline-offset: 4px;
-}
-
 .cat {
   width: 100%;
   height: auto;
@@ -91,11 +67,5 @@
   .cat {
     width: min(80%, 350px);
     margin: 0 auto;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .homeLink {
-    transition: none;
   }
 }

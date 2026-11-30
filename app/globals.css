@@ -139,6 +139,62 @@
   }
 }
 
+/* The homepage keeps its original document flow for GSAP presentations. */
+body:has(> .site-content) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+body:has(> .site-content) > footer {
+  flex-shrink: 0;
+}
+
+.site-content {
+  flex: 1 0 auto;
+  min-width: 0;
+  width: 100%;
+}
+
+.back-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid #cdaec1;
+  border-radius: 999px;
+  background: #fffafd;
+  color: #783c5e;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.back-button > svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.back-button:hover {
+  background: #f3e5f1;
+}
+
+.back-button:focus-visible {
+  outline: 3px solid #925b79;
+  outline-offset: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .back-button {
+    transition: none;
+  }
+}
+
 /* 
    Custom Fonts
     */

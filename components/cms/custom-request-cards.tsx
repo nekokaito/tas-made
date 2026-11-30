@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { ReferencePhoto } from "@/components/share/reference-photo";
 import { display, type CmsRow } from "./client";
 import { RequestCustomer } from "./request-customer";
+import { CustomRequestStatus } from "./custom-request-status";
 
 export function CustomRequestCards({
   rows,
@@ -40,9 +41,7 @@ export function CustomRequestCards({
               <h2 className="text-base font-semibold [overflow-wrap:anywhere]">
                 {display(row.title)}
               </h2>
-              <p className="text-xs capitalize text-muted-foreground">
-                {display(row.status, "status")}
-              </p>
+              <CustomRequestStatus status={row.status} />
             </div>
           </div>
           <div className="space-y-2 border-t pt-3">

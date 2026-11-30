@@ -97,8 +97,11 @@ export async function POST(request: Request) {
       JSON.parse(String(form.get("data"))),
     );
     const file = form.get("image");
-    if (file !== null && (!(file instanceof File) || !file.size))
-      throw new AuthError(400, "Choose a reference image.");
+    if (!(file instanceof File) || !file.size)
+      throw new AuthError(
+        400,
+        "Add a reference picture before sending your request.",
+      );
     const previous = await supabase
       .from("custom_orders")
       .select(selection)
@@ -133,22 +136,23 @@ export async function POST(request: Request) {
     const publicId = `tasmade/custom-orders/${customer.id}/${input.id}`;
     let uploadedPublicId: string | null = null;
     try {
-      if (file instanceof File) {
-        const asset = await uploadImage(file, publicId, {
-          type: "authenticated",
-          eager: Object.values(REQUEST_IMAGE_PREVIEWS),
+      const asset = await uploadImage(file, publicId, {
+        type: "authenticated",
+        eager: [
+          REQUEST_IMAGE_PREVIEWS.thumbnail,
+          REQUEST_IMAGE_PREVIEWS.preview,
+        ],
+      });
+      if (asset.public_id !== publicId) {
+        console.error("Custom reference upload ownership mismatch", {
+          requestId: input.id,
         });
-        if (asset.public_id !== publicId) {
-          console.error("Custom reference upload ownership mismatch", {
-            requestId: input.id,
-          });
-          throw new AuthError(
-            502,
-            "Reference image could not be saved. Please retry.",
-          );
-        }
-        uploadedPublicId = asset.public_id;
+        throw new AuthError(
+          502,
+          "Reference image could not be saved. Please retry.",
+        );
       }
+      uploadedPublicId = asset.public_id;
       const result = await supabase.rpc("customer_submit_request", {
         p_id: input.id,
         p_title: input.title,

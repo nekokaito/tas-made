@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 import { CustomRequestCards } from "../components/cms/custom-request-cards";
 import type { CmsRow } from "../components/cms/client";
+import { CustomRequestStatus } from "../components/cms/custom-request-status";
+import { RequestProduct } from "../components/cms/request-product";
 
 const row: CmsRow = {
   id: "request-1",
@@ -69,4 +71,50 @@ test("requests without photos or customer data keep their actions and readable f
   assert.match(markup, /Customer unavailable/);
   assert.match(markup, /Review/);
   assert.doesNotMatch(markup, /<img|Ordered by/);
+});
+
+test("custom request status colors retain readable labels in badges and phone cards", () => {
+  for (const [status, color] of [
+    ["rejected", "red"],
+    ["accepted", "green"],
+    ["pending", "yellow"],
+  ]) {
+    const badge = renderToStaticMarkup(<CustomRequestStatus status={status} />);
+    const cards = renderToStaticMarkup(
+      <CustomRequestCards
+        rows={[{ ...row, status }]}
+        renderActions={() => null}
+      />,
+    );
+    for (const markup of [badge, cards]) {
+      assert.ok(markup.includes(`bg-${color}-50`));
+      assert.ok(markup.includes(`text-${color}-800`));
+      assert.ok(markup.includes(status));
+    }
+  }
+  assert.match(
+    renderToStaticMarkup(<CustomRequestStatus status="quoted" />),
+    /slate-50/,
+  );
+});
+
+test("reference products show their name and picture with useful missing-data states", () => {
+  const markup = renderToStaticMarkup(
+    <RequestProduct
+      product={{ name: "Crochet bunny", image_url: "/bunny.png" }}
+    />,
+  );
+  assert.match(markup, /Reference product/);
+  assert.match(markup, /Crochet bunny/);
+  assert.match(markup, /alt="Crochet bunny"/);
+  assert.match(markup, /bunny/);
+  const noPhoto = renderToStaticMarkup(
+    <RequestProduct product={{ name: "Crochet bunny", image_url: null }} />,
+  );
+  assert.match(noPhoto, /No image/);
+  assert.doesNotMatch(noPhoto, /<img/);
+  assert.match(
+    renderToStaticMarkup(<RequestProduct product={null} />),
+    /Product unavailable/,
+  );
 });

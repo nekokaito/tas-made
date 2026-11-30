@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { ReferencePhoto } from "@/components/share/reference-photo";
+import { ReferenceImageViewer } from "./reference-image-viewer";
+import SiteLoader from "@/components/share/site-loader";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -33,6 +35,8 @@ import {
 import { CmsForm } from "./forms";
 import { CustomerThumbnail } from "./customer-thumbnail";
 import { RequestCustomer } from "./request-customer";
+import { CustomRequestStatus } from "./custom-request-status";
+import { RequestProduct } from "./request-product";
 import { CustomRequestCards } from "./custom-request-cards";
 import { CustomerCards } from "./customer-cards";
 import {
@@ -194,12 +198,7 @@ function Details({
         )
       )}
       {section === "custom-orders" && row.reference_image_public_id && (
-        <ReferencePhoto
-          src={`/api/cms/reference/${row.id}`}
-          alt="Customer reference"
-          className="h-52 w-full sm:h-80"
-          fullSizeSrc={`/api/cms/reference/${row.id}?size=original`}
-        />
+        <ReferenceImageViewer key={row.id} requestId={row.id} />
       )}
       {section === "custom-orders" && (
         <section className="space-y-3 rounded-lg border p-4">
@@ -210,6 +209,9 @@ function Details({
           />
         </section>
       )}
+      {section === "custom-orders" && row.reference_product_id && (
+        <RequestProduct product={related?.product} />
+      )}
       <dl className="grid gap-3 text-sm">
         {detailKeys
           .filter((key) => row[key] !== null && row[key] !== undefined)
@@ -219,14 +221,22 @@ function Details({
                 {key === "product_code" ? "Product ID" : label(key)}
               </dt>
               <dd className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]">
-                {display(row[key], key)}
+                {section === "custom-orders" && key === "status" ? (
+                  <CustomRequestStatus status={row[key]} />
+                ) : (
+                  display(row[key], key)
+                )}
               </dd>
             </div>
           ))}
       </dl>
       {related &&
         Object.entries(related).map(([key, value]) => {
-          if (section === "custom-orders" && key === "customer") return null;
+          if (
+            section === "custom-orders" &&
+            ["customer", "product"].includes(key)
+          )
+            return null;
           const records = Array.isArray(value)
             ? value
             : value && typeof value === "object"
@@ -351,7 +361,9 @@ function Dashboard({ analytics = false }: { analytics?: boolean }) {
           </p>
         )}
       </div>
-      {query.isPending && <p role="status">Loading statistics…</p>}
+      {query.isPending && (
+        <SiteLoader label="Loading your store statistics…" compact />
+      )}
       {query.isError && (
         <Failure error={query.error} retry={() => void query.refetch()} />
       )}
@@ -650,7 +662,9 @@ export function CmsModule({ section }: { section: string }) {
       )}
       {section === "profile" && (
         <div className="mt-6 max-w-xl rounded-xl border bg-white p-6">
-          {profile.isPending && <p role="status">Loading profile…</p>}
+          {profile.isPending && (
+            <SiteLoader label="Loading your profile…" compact />
+          )}
           {profile.isError && (
             <Failure
               error={profile.error}
@@ -784,9 +798,7 @@ export function CmsModule({ section }: { section: string }) {
             )}
           </div>
           {list.isPending && (
-            <p role="status" className="p-10 text-sm">
-              Loading {title.toLowerCase()}…
-            </p>
+            <SiteLoader label={`Loading ${title.toLowerCase()}…`} />
           )}
           {list.isError && (
             <div className="p-5">
@@ -921,6 +933,9 @@ export function CmsModule({ section }: { section: string }) {
                                 ordered={record.status === "ordered"}
                               />
                             ) : section === "custom-orders" &&
+                              key === "status" ? (
+                              <CustomRequestStatus status={record.status} />
+                            ) : section === "custom-orders" &&
                               key === "reference_image_public_id" ? (
                               record.reference_image_public_id ? (
                                 <ReferencePhoto
@@ -1047,9 +1062,7 @@ export function CmsModule({ section }: { section: string }) {
                 : "Review your changes before saving."}
           </DialogDescription>
           {selected?.row && detail.isPending && (
-            <p role="status" className="mt-4">
-              Loading details…
-            </p>
+            <SiteLoader label="Loading details…" compact />
           )}
           {selected?.row && detail.isError && (
             <div className="mt-4">

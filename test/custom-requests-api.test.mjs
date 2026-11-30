@@ -217,6 +217,13 @@ test("customer APIs reject guests, blocked accounts, admins and cross-origin wri
 });
 
 test("submissions validate fields and reject customer-controlled prices and statuses", async () => {
+  for (const image of [null, new File([], "empty.png")]) {
+    const response = await POST(submit({}, image));
+    expect(response.status).toBe(400);
+    expect((await response.json()).error).toBe(
+      "Add a reference picture before sending your request.",
+    );
+  }
   for (const input of [
     { title: " " },
     { description: "Short" },
@@ -385,6 +392,23 @@ test("reference thumbnails are bounded and originals load only when requested", 
   );
   expect(invalid.status).toBe(400);
   expect(deliveryRequests).toHaveLength(2);
+});
+
+test("admin thumbnails are small compressed WebP images", async () => {
+  const { requestImagePreview } = await import("../lib/custom-request-media");
+  const response = await requestImagePreview(
+    "private/reference",
+    "admin-thumbnail",
+  );
+  expect(response.status).toBe(200);
+  await response.arrayBuffer();
+  expect(deliveryOptions[0].options).toMatchObject({
+    width: 128,
+    quality: 40,
+    format: "webp",
+    type: "authenticated",
+    sign_url: true,
+  });
 });
 
 test("older private images generate a missing derivative once before retrying delivery", async () => {

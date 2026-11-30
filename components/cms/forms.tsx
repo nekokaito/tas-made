@@ -17,6 +17,7 @@ import { commitProductTags } from "@/lib/cms/product-tags";
 import { ProductTags } from "./product-tags";
 import { productImageError } from "@/lib/cms/product-image";
 import { ProductImageCrop } from "./product-image-crop";
+import SiteLoader from "@/components/share/site-loader";
 
 const control =
   "min-h-10 w-full rounded-lg border bg-white px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -306,9 +307,7 @@ export function CmsForm({
               </select>
             </Field>
             {categories.isPending && (
-              <p role="status" className="text-sm">
-                Loading categories…
-              </p>
+              <SiteLoader label="Loading categories…" compact />
             )}
             {categories.isError && (
               <div role="alert" className="text-sm text-red-700">

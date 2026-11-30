@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { LockKeyhole } from "lucide-react";
+import { ArrowLeft, LockKeyhole } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cmsApi } from "@/components/cms/client";
@@ -82,11 +82,8 @@ export default function CmsLogin() {
             </Button>
           </fieldset>
         </form>
-        <Link
-          href="/"
-          className="mt-6 inline-block text-sm text-muted-foreground underline underline-offset-4"
-        >
-          Back to storefront
+        <Link href="/" className="back-button mt-6">
+          <ArrowLeft aria-hidden="true" /> Back to storefront
         </Link>
       </div>
     </main>

@@ -21,6 +21,7 @@ import styles from "./custom-order.module.css";
 import BagTrigger from "@/components/share/bag-trigger";
 import { RequestContact } from "./request-contact";
 import { ReferencePhoto } from "@/components/share/reference-photo";
+import SiteLoader from "@/components/share/site-loader";
 
 const MAX_PHOTO_SIZE = 4 * 1024 * 1024;
 const ALLOWED_PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -137,6 +138,10 @@ function CustomOrderContent() {
   async function submitOrder(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (saving) return;
+    if (!photo) {
+      setError("Add a reference picture before sending your request.");
+      return;
+    }
     setError("");
     const id = submissionId ?? crypto.randomUUID();
     setSubmissionId(id);
@@ -150,7 +155,7 @@ function CustomOrderContent() {
         referenceProductId: referenceProductId || null,
       }),
     );
-    if (photo) form.set("image", photo);
+    form.set("image", photo);
     try {
       const order = await mutation.mutateAsync({ method: "POST", body: form });
       cache.setQueryData<CustomOrderList>(
@@ -221,8 +226,8 @@ function CustomOrderContent() {
   return (
     <main className={styles.page}>
       <div className={styles.shell}>
-        <Link href="/" className={styles.backHome}>
-          <ArrowLeft size={16} /> Back to home
+        <Link href="/" className="back-button">
+          <ArrowLeft size={16} aria-hidden="true" /> Back to home
         </Link>
         <header className={styles.header}>
           <h1 className="loubag-font">Your custom order</h1>
@@ -260,13 +265,13 @@ function CustomOrderContent() {
           <section className={styles.panel} aria-labelledby="form-title">
             <button
               type="button"
-              className={styles.textButton}
+              className="back-button"
               onClick={() => {
                 setView("list");
                 setError("");
               }}
             >
-              <ArrowLeft size={16} /> My requests
+              <ArrowLeft size={16} aria-hidden="true" /> My requests
             </button>
             <h2 id="form-title" className="loubag-font">
               Let&apos;s make something lovely.
@@ -336,7 +341,7 @@ function CustomOrderContent() {
                 </div>
                 <div className={styles.field}>
                   <label htmlFor="reference-photo">
-                    Add a reference picture <em>Optional</em>
+                    Add a reference picture <span>*</span>
                   </label>
                   <label className={styles.upload} htmlFor="reference-photo">
                     <ImagePlus size={22} />
@@ -348,6 +353,7 @@ function CustomOrderContent() {
                   <input
                     id="reference-photo"
                     type="file"
+                    required
                     accept="image/jpeg,image/png,image/webp"
                     onChange={(event) => {
                       choosePhoto(event.target.files?.[0]);
@@ -376,17 +382,17 @@ function CustomOrderContent() {
           <section className={styles.panel} aria-labelledby="detail-title">
             <button
               type="button"
-              className={styles.textButton}
+              className="back-button"
               onClick={() => {
                 setSelectedId(null);
                 setError("");
               }}
             >
-              <ArrowLeft size={16} /> All requests
+              <ArrowLeft size={16} aria-hidden="true" /> All requests
             </button>
             <div className={styles.detailHeading}>
               <div>
-                <p className={styles.eyebrow}>
+                <p className={styles.date}>
                   Product ID: {selected.product_code}
                 </p>
                 <h2 id="detail-title" className="loubag-font">
@@ -540,9 +546,7 @@ function CustomOrderContent() {
             </div>
           </section>
         ) : loading ? (
-          <div className={styles.empty} role="status">
-            Loading your requests…
-          </div>
+          <SiteLoader label="Gathering your custom requests…" />
         ) : requests.isError ? (
           <div className={styles.empty}>
             Your requests could not be loaded. Please retry.

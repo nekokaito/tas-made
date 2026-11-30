@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
-  ArrowUpRight,
+  ArrowLeft,
   Flower2,
   Heart,
   Mail,
   Phone,
+  Package,
   ShoppingBag,
 } from "lucide-react";
 import { requireCustomer } from "@/lib/auth/customer";
@@ -35,7 +36,8 @@ export default async function ProfilePage() {
         </p>
         <div className="flex flex-wrap items-center gap-4">
           <SignOut />
-          <Link href="/login" className="text-sm underline">
+          <Link href="/login" className="back-button">
+            <ArrowLeft aria-hidden="true" />
             Back to login
           </Link>
         </div>
@@ -99,6 +101,18 @@ export default async function ProfilePage() {
             title: "Your favorites",
             text: "All the little things you love.",
           },
+          {
+            href: "/custom-order",
+            icon: Flower2,
+            title: "Your custom orders",
+            text: "View your requests and respond to quotes.",
+          },
+          {
+            href: "/orders",
+            icon: Package,
+            title: "My orders",
+            text: "View your orders and track their status.",
+          },
         ].map(({ href, icon: Icon, title, text }) => (
           <Link
             key={href}
@@ -107,7 +121,6 @@ export default async function ProfilePage() {
           >
             <div className="flex items-center justify-between">
               <Icon size={22} aria-hidden="true" />
-              <ArrowUpRight size={19} aria-hidden="true" />
             </div>
             <h2 className="loubag-font mt-5 text-xl">{title}</h2>
             <p className="mt-2 text-xs leading-6 text-[#95778c]">{text}</p>

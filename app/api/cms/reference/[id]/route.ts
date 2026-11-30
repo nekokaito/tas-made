@@ -12,9 +12,12 @@ export async function GET(
   let image: Response | undefined;
   const result = await endpoint(async () => {
     const { supabase } = await requireAdmin();
+    const search = new URL(request.url).searchParams;
+    const download =
+      z.enum(["1"]).nullable().parse(search.get("download")) === "1";
     const size = z
       .enum(["thumbnail", "preview", "original"])
-      .parse(new URL(request.url).searchParams.get("size") ?? "preview");
+      .parse(search.get("size") ?? "preview");
     const id = uuid.parse((await context.params).id);
     const item = await supabase
       .from("custom_orders")
@@ -26,8 +29,20 @@ export async function GET(
       throw new CmsError(404, "Reference image not found.");
     image = await requestImagePreview(
       item.data.reference_image_public_id,
-      size,
+      download ? "original" : size === "thumbnail" ? "admin-thumbnail" : size,
     );
+    if (download) {
+      const extension =
+        image.headers.get("Content-Type") === "image/jpeg"
+          ? "jpg"
+          : image.headers.get("Content-Type") === "image/png"
+            ? "png"
+            : "webp";
+      image.headers.set(
+        "Content-Disposition",
+        `attachment; filename="custom-request-${id}.${extension}"`,
+      );
+    }
     return { ok: true };
   });
   return image ?? result;

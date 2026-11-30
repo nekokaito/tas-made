@@ -10,8 +10,10 @@ export default function NotFound() {
         <div className={styles.copy}>
           <p className={styles.errorCode}>404</p>
           <h1 className={styles.title}>This stitch got lost.</h1>
-          <p className={styles.description}>Looks like this page wandered off.</p>
-          <Link href="/" className={styles.homeLink}>
+          <p className={styles.description}>
+            Looks like this page wandered off.
+          </p>
+          <Link href="/" className="back-button mt-[30px]">
             <ArrowLeft size={17} aria-hidden="true" />
             Back to home
           </Link>

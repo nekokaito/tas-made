@@ -17,7 +17,7 @@ test("custom requests enforce ownership, pending submission, admin review and cu
       return tx.query(sql, values);
     });
   const submit =
-    "select public.customer_submit_request($1,'Custom cat','A blue crochet cat',null,null)";
+    "select public.customer_submit_request($1,'Custom cat','A blue crochet cat',null,'tasmade/custom-orders/' || auth.uid()::text || '/' || $1::uuid::text)";
   const decision = "select public.customer_review_quote($1,$2)";
   try {
     await db.query(
@@ -33,6 +33,14 @@ test("custom requests enforce ownership, pending submission, admin review and cu
       [customer, other],
     );
     const id = randomUUID();
+    await assert.rejects(
+      actor(
+        customer,
+        "select public.customer_submit_request($1,'Custom cat','A blue crochet cat',null,null)",
+        [randomUUID()],
+      ),
+      { code: "23514" },
+    );
     const photoId = randomUUID();
     const photoPublicId = `tasmade/custom-orders/${customer}/${photoId}`;
     await actor(
@@ -77,7 +85,7 @@ test("custom requests enforce ownership, pending submission, admin review and cu
     await assert.rejects(
       actor(
         customer,
-        "select public.customer_submit_request($1,'Custom cat','A blue crochet cat',$2,null)",
+        "select public.customer_submit_request($1,'Custom cat','A blue crochet cat',$2,'tasmade/custom-orders/' || auth.uid()::text || '/' || $1::uuid::text)",
         [randomUUID(), randomUUID()],
       ),
       { code: "P0002" },
@@ -105,7 +113,7 @@ test("custom requests enforce ownership, pending submission, admin review and cu
     await assert.rejects(
       actor(
         customer,
-        "select public.customer_submit_request($1,'Changed','A blue crochet cat',null,null)",
+        "select public.customer_submit_request($1,'Changed','A blue crochet cat',null,'tasmade/custom-orders/' || auth.uid()::text || '/' || $1::uuid::text)",
         [id],
       ),
       { code: "40001" },

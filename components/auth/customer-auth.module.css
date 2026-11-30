@@ -19,21 +19,6 @@
 .brand span {
   color: #bd7698;
 }
-.back {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 12px;
-  border: 1px solid #cba9bd;
-  border-radius: 20%;
-  padding: 10px 14px;
-  min-height: 44px;
-  transition: background 0.2s;
-}
-.back:hover {
-  background: #f3e6ef;
-}
-.back:hover,
 .switchPrompt a:hover {
   text-decoration: underline;
   text-underline-offset: 4px;

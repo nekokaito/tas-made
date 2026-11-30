@@ -8,6 +8,7 @@ import { ArrowRight, Heart, X } from "lucide-react";
 import { useFavorites } from "@/lib/use-favorites";
 import { useCatalog } from "@/lib/use-catalog";
 import CatalogState from "@/components/products/catalog-state";
+import SiteLoader from "@/components/share/site-loader";
 
 export default function WishlistPage() {
   const catalog = useCatalog();
@@ -37,7 +38,7 @@ export default function WishlistPage() {
         </div>
 
         {wishlist.isPending ? (
-          <p role="status">Loading your favorites...</p>
+          <SiteLoader label="Finding the little things you love…" />
         ) : wishlist.error ? (
           <div role="alert">
             <p>{wishlist.error.message}</p>

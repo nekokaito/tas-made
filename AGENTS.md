@@ -196,6 +196,9 @@ Suggested logical folders: `tasmade/products`, `tasmade/users`, `tasmade/admins`
 
 ## 10. CMS UI standards
 
+- Strict global layout rule: on every page that displays the site footer except the homepage (`/`), keep it at the viewport bottom when content is short and after content when it is long. Preserve the homepage's original document flow for its GSAP animation presentation. Enforce this through the shared layout; never use a fixed footer or page-specific spacing to achieve it. Verify short, empty, loading and error states on desktop and mobile.
+- Strict global back-button rule: every back navigation link or button uses the shared `back-button` class: pill shape, thin muted pink outline, pale background, left arrow and visible destination text inside, matching the supplied “Back to home” reference. Apply on all pages, including in-page back actions. Keep hover and keyboard-focus states accessible.
+
 - Use the existing branding; if absent, choose a clean neutral admin UI rather than inventing a new storefront brand.
 - Sidebar navigation, dashboard summary, tables with search/filter/pagination, clear status labels, confirmation dialogs for destructive actions.
 - Forms should be simple and accessible. Disable duplicate submissions while pending; keep user input on recoverable errors.

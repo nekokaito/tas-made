@@ -1,0 +1,113 @@
+.loader {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  background: var(--page-background);
+  color: #783c5e;
+}
+.mark {
+  position: relative;
+}
+.drawing {
+  display: block;
+  width: 160px;
+  height: 120px;
+  overflow: visible;
+}
+.yarn {
+  transform-origin: 78px 90px;
+  animation: rock 2.4s ease-in-out infinite;
+}
+.hook {
+  transform-origin: 104px 52px;
+  animation: stitch 2.4s ease-in-out infinite;
+}
+.thread {
+  stroke-dasharray: 5 5;
+  animation: unwind 2.4s linear infinite;
+}
+.heart {
+  transform-origin: 32px 39px;
+  animation: breathe 2.4s ease-in-out infinite;
+}
+.sparkle {
+  animation: glimmer 2.4s ease-in-out infinite;
+}
+.label {
+  position: absolute;
+  top: calc(100% + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 12px;
+  white-space: nowrap;
+  color: #95778c;
+}
+.compact {
+  position: static;
+  display: flex;
+  min-height: 0;
+  padding: 12px 0;
+  background: transparent;
+}
+.compact .mark {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.compact .drawing {
+  width: 56px;
+  height: 42px;
+}
+.compact .label {
+  position: static;
+  transform: none;
+}
+@keyframes breathe {
+  0%,
+  100% {
+    transform: translateY(0) scale(0.95);
+  }
+  50% {
+    transform: translateY(-3px) scale(1.05);
+  }
+}
+@keyframes rock {
+  0%,
+  100% {
+    transform: rotate(-5deg);
+  }
+  50% {
+    transform: rotate(5deg);
+  }
+}
+@keyframes stitch {
+  0%,
+  100% {
+    transform: translateY(-2px) rotate(3deg);
+  }
+  50% {
+    transform: translateY(3px) rotate(-8deg);
+  }
+}
+@keyframes unwind {
+  to {
+    stroke-dashoffset: -20;
+  }
+}
+@keyframes glimmer {
+  0%,
+  100% {
+    opacity: 0.4;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loader * {
+    animation: none;
+  }
+}

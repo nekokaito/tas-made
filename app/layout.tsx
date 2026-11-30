@@ -8,7 +8,6 @@ import {
 } from "next/font/google";
 import localFont from "next/font/local";
 import { Providers } from "@/context/providers";
-import StorefrontExtras from "@/components/share/storefront-extras";
 
 const loubag = localFont({
   src: [
@@ -65,10 +64,7 @@ export default async function RootLayout({
       <body
         className={`${loubag.variable} ${geistSans.variable} ${geistMono.variable} ${cabinSketch.variable} ${shantellSans.variable} antialiased`}
       >
-        <Providers>
-          {children}
-          <StorefrontExtras />
-        </Providers>
+        <Providers>{children}</Providers>
       </body>
     </html>
   );

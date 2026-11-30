@@ -93,7 +93,8 @@
   list-style: none;
 }
 .item {
-  display: flex;
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) 40px;
   align-items: flex-start;
   gap: 12px;
   padding: 20px 0;

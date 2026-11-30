@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import type { useCatalog } from "@/lib/use-catalog";
+import SiteLoader from "@/components/share/site-loader";
 
 export default function CatalogState({
   query,
@@ -13,11 +14,7 @@ export default function CatalogState({
   children?: ReactNode;
 }) {
   if (query.isPending)
-    return (
-      <p role="status" className="p-6 text-center text-muted-foreground">
-        Loading products…
-      </p>
-    );
+    return <SiteLoader label="Gathering your handmade favorites…" />;
   if (query.isError)
     return (
       <div role="alert" className="p-6 text-center">

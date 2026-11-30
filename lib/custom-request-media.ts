@@ -4,6 +4,7 @@ import { CmsError } from "@/lib/cms/errors";
 import type { createClient } from "@/lib/supabase/server";
 
 export const REQUEST_IMAGE_PREVIEWS = {
+  "admin-thumbnail": { crop: "limit", width: 128, quality: 40, format: "webp" },
   thumbnail: { crop: "limit", width: 256, quality: "auto:eco", format: "webp" },
   preview: { crop: "limit", width: 640, quality: "auto:eco", format: "webp" },
 } as const;

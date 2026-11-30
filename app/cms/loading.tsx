@@ -1,7 +1,5 @@
+import SiteLoader from "@/components/share/site-loader";
+
 export default function CmsLoading() {
-  return (
-    <p role="status" className="p-8 text-sm text-muted-foreground">
-      Loading your store management…
-    </p>
-  );
+  return <SiteLoader label="Getting your store ready…" />;
 }
