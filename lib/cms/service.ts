@@ -1,6 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import type { Json } from "@/types/database";
 import { requireAdmin, sameOrigin } from "./auth";
 import { checkDatabase, CmsError } from "./errors";
 import { readJson } from "./http";
@@ -137,7 +138,7 @@ export async function getCms(request: Request, path: string[]) {
       checkDatabase(item.error);
       const user = await supabase
         .from("users")
-        .select("name,email,phone")
+        .select("id,name,email,phone,image_url")
         .eq("id", item.data!.user_id)
         .single();
       checkDatabase(user.error);
@@ -186,7 +187,14 @@ export async function getCms(request: Request, path: string[]) {
           { count: "exact" },
         )
         .select("*")
-    : supabase.from(table).select("*", { count: "exact" });
+    : resource === "custom-orders"
+      ? supabase
+          .from("custom_orders")
+          .select(
+            "*,customer:users!custom_orders_user_id_fkey(id,name,email,phone,image_url)",
+            { count: "exact" },
+          )
+      : supabase.from(table).select("*", { count: "exact" });
   let query = source
     .order(sortColumn, {
       ascending: sort === "oldest" || sort === "name" || sort === "price",
@@ -247,7 +255,7 @@ export async function getCms(request: Request, path: string[]) {
   checkDatabase(result.error);
   if (resource === "custom-orders" && !result.data)
     throw new CmsError(503, "Custom requests could not be loaded.");
-  const records = result.data ?? [];
+  const records: Record<string, Json | undefined>[] = result.data ?? [];
   if (resource === "custom-orders") {
     let lastBatchSize = records.length;
     for (

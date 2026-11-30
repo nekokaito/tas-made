@@ -20,6 +20,7 @@ import {
 import styles from "./custom-order.module.css";
 import BagTrigger from "@/components/share/bag-trigger";
 import { RequestContact } from "./request-contact";
+import { ReferencePhoto } from "@/components/share/reference-photo";
 
 const MAX_PHOTO_SIZE = 4 * 1024 * 1024;
 const ALLOWED_PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -405,16 +406,12 @@ function CustomOrderContent() {
               })}
             </p>
             {selected.hasImage && (
-              <div className={styles.detailPhoto}>
-                <Image
-                  src={`/api/custom-orders/${selected.id}/reference`}
-                  alt="Your reference for this custom order"
-                  width={420}
-                  height={280}
-                  unoptimized
-                  className={styles.photo}
-                />
-              </div>
+              <ReferencePhoto
+                src={`/api/custom-orders/${selected.id}/reference`}
+                fullSizeSrc={`/api/custom-orders/${selected.id}/reference?size=original`}
+                alt="Your reference for this custom order"
+                className={styles.detailPhoto}
+              />
             )}
             <div className={styles.detailGrid}>
               <div>
@@ -598,7 +595,7 @@ function CustomOrderContent() {
                   <div className={styles.cardImage}>
                     {order.hasImage ? (
                       <Image
-                        src={`/api/custom-orders/${order.id}/reference`}
+                        src={`/api/custom-orders/${order.id}/reference?size=thumbnail`}
                         alt=""
                         width={100}
                         height={100}

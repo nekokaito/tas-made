@@ -1,15 +1,18 @@
 import { z } from "zod";
 import { requireCustomer } from "@/lib/auth/customer";
 import { AuthError, authEndpoint } from "@/lib/auth/http";
-import { requestImageUrl } from "@/lib/custom-request-media";
+import { requestImagePreview } from "@/lib/custom-request-media";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ id: string }> },
 ) {
-  let signedUrl = "";
+  let image: Response | undefined;
   const response = await authEndpoint(async () => {
     const { supabase, customer } = await requireCustomer();
+    const size = z
+      .enum(["thumbnail", "preview", "original"])
+      .parse(new URL(request.url).searchParams.get("size") ?? "preview");
     const id = z
       .string()
       .uuid()
@@ -24,17 +27,11 @@ export async function GET(
       throw new AuthError(503, "Reference image unavailable. Please retry.");
     if (!result.data?.reference_image_public_id)
       throw new AuthError(404, "Reference image not found.");
-    signedUrl = await requestImageUrl(result.data.reference_image_public_id);
+    image = await requestImagePreview(
+      result.data.reference_image_public_id,
+      size,
+    );
     return { ok: true };
   });
-  if (!signedUrl) return response;
-  return new Response(null, {
-    status: 302,
-    headers: {
-      Location: signedUrl,
-      "Cache-Control": "private, no-store",
-      "Referrer-Policy": "no-referrer",
-      Vary: "Cookie",
-    },
-  });
+  return image ?? response;
 }

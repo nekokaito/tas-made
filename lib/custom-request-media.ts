@@ -3,6 +3,64 @@ import { getCloudinary } from "@/lib/cloudinary";
 import { CmsError } from "@/lib/cms/errors";
 import type { createClient } from "@/lib/supabase/server";
 
+export const REQUEST_IMAGE_PREVIEWS = {
+  thumbnail: { crop: "limit", width: 256, quality: "auto:eco", format: "webp" },
+  preview: { crop: "limit", width: 640, quality: "auto:eco", format: "webp" },
+} as const;
+
+export async function requestImagePreview(
+  publicId: string,
+  size: keyof typeof REQUEST_IMAGE_PREVIEWS | "original",
+) {
+  const cloudinary = getCloudinary();
+  const transformation =
+    size === "original" ? {} : REQUEST_IMAGE_PREVIEWS[size];
+  const url = cloudinary.url(publicId, {
+    resource_type: "image",
+    type: "authenticated",
+    secure: true,
+    sign_url: true,
+    ...transformation,
+  });
+  const load = () =>
+    fetch(url, { cache: "no-store", signal: AbortSignal.timeout(15000) });
+  try {
+    let image = await load();
+    // Older authenticated uploads have no eager derivatives yet.
+    if (size !== "original" && [401, 404].includes(image.status)) {
+      await image.body?.cancel();
+      await cloudinary.uploader.explicit(publicId, {
+        resource_type: "image",
+        type: "authenticated",
+        eager: [transformation],
+      });
+      image = await load();
+    }
+    const contentType = image.headers.get("Content-Type")?.split(";")[0];
+    if (
+      !image.ok ||
+      !image.body ||
+      !contentType ||
+      !["image/jpeg", "image/png", "image/webp"].includes(contentType)
+    ) {
+      await image.body?.cancel();
+      throw new Error("ReferenceDeliveryFailed");
+    }
+    // Keep permanent Cloudinary signatures server-side so blocking stays effective.
+    return new Response(image.body, {
+      headers: {
+        "Content-Type": contentType,
+        "Cache-Control": "private, no-store",
+        "Referrer-Policy": "no-referrer",
+        "X-Content-Type-Options": "nosniff",
+        Vary: "Cookie",
+      },
+    });
+  } catch {
+    throw new CmsError(502, "Reference image unavailable. Please retry.");
+  }
+}
+
 export async function cleanupRequestImage(
   supabase: Awaited<ReturnType<typeof createClient>>,
   customerId: string,

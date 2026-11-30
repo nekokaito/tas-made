@@ -1,4 +1,4 @@
-import { beforeEach, expect, mock, test } from "bun:test";
+import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
 import { Writable } from "node:stream";
 
 mock.module("server-only", () => ({}));
@@ -13,6 +13,11 @@ let access,
   uncertainCommit,
   referenceCalls,
   queryError;
+let deliveryOptions,
+  deliveryRequests,
+  deliveryStatuses,
+  eagerRequests,
+  fetchMock;
 const base = {
   id: requestId,
   product_code: "TAS-CS001",
@@ -105,6 +110,10 @@ mock.module("../lib/cloudinary", () => ({
         destroyed.push({ id, options });
         return { result: "ok" };
       },
+      explicit: async (id, options) => {
+        eagerRequests.push({ id, options });
+        return {};
+      },
     },
     api: {
       resource: async () => {
@@ -115,6 +124,11 @@ mock.module("../lib/cloudinary", () => ({
     utils: {
       private_download_url: () =>
         "https://example.invalid/short-lived-reference",
+    },
+    url: (id, options) => {
+      referenceCalls++;
+      deliveryOptions.push({ id, options });
+      return `https://res.cloudinary.com/test/image/authenticated/s--signature--/w_${options.width ?? "original"}/${id}`;
     },
   }),
 }));
@@ -157,7 +171,25 @@ beforeEach(() => {
   uncertainCommit = false;
   referenceCalls = 0;
   queryError = null;
+  deliveryOptions = [];
+  deliveryRequests = [];
+  deliveryStatuses = [];
+  eagerRequests = [];
+  fetchMock = spyOn(globalThis, "fetch").mockImplementation(
+    async (url, options) => {
+      deliveryRequests.push({ url, options });
+      const status = deliveryStatuses.shift() ?? 200;
+      if (status === "timeout") throw new Error("Local timeout");
+      return new Response(png, {
+        status,
+        headers: {
+          "Content-Type": status === 200 ? "image/webp" : "text/plain",
+        },
+      });
+    },
+  );
 });
+afterEach(() => fetchMock.mockRestore());
 
 test("customer APIs reject guests, blocked accounts, admins and cross-origin writes", async () => {
   for (access of [401, 403]) {
@@ -222,6 +254,10 @@ test("submission stores a private reference and returns a pending account-owned 
   expect(data.order.hasImage).toBe(true);
   expect(data.order.reference_image_public_id).toBeUndefined();
   expect(uploads[0].type).toBe("authenticated");
+  expect(uploads[0].eager).toEqual([
+    { crop: "limit", width: 256, quality: "auto:eco", format: "webp" },
+    { crop: "limit", width: 640, quality: "auto:eco", format: "webp" },
+  ]);
   expect(calls[0].args.p_image_public_id).toBe(
     `tasmade/custom-orders/${customerId}/${requestId}`,
   );
@@ -292,7 +328,7 @@ test("only accept and decline decisions reach the transactional quote function",
   ).toBe(409);
 });
 
-test("private reference delivery requires an owned request and returns an uncached short-lived redirect", async () => {
+test("private reference delivery requires ownership and streams compressed CDN images without exposing signatures", async () => {
   const context = { params: Promise.resolve({ id: requestId }) };
   rows = [
     { ...base, user_id: "other", reference_image_public_id: "private/other" },
@@ -308,7 +344,82 @@ test("private reference delivery requires an owned request and returns an uncach
     },
   ];
   const response = await reference(new Request("http://localhost"), context);
-  expect(response.status).toBe(302);
+  expect(response.status).toBe(200);
+  expect(response.headers.get("Location")).toBeNull();
+  expect(response.headers.get("Content-Type")).toBe("image/webp");
   expect(response.headers.get("Cache-Control")).toContain("no-store");
   expect(response.headers.get("Referrer-Policy")).toBe("no-referrer");
+  expect(new Uint8Array(await response.arrayBuffer())).toEqual(png);
+  expect(deliveryRequests).toHaveLength(1);
+  expect(deliveryRequests[0].url).toStartWith("https://res.cloudinary.com/");
+  expect(deliveryOptions[0].options).toMatchObject({
+    type: "authenticated",
+    sign_url: true,
+    crop: "limit",
+    width: 640,
+    quality: "auto:eco",
+    format: "webp",
+  });
+  expect(eagerRequests).toHaveLength(0);
+});
+
+test("reference thumbnails are bounded and originals load only when requested", async () => {
+  rows = [{ ...base, reference_image_public_id: "private/reference" }];
+  const context = { params: Promise.resolve({ id: requestId }) };
+  for (const size of ["thumbnail", "original"]) {
+    const response = await reference(
+      new Request(
+        `http://localhost/api/custom-orders/${requestId}/reference?size=${size}`,
+      ),
+      context,
+    );
+    expect(response.status).toBe(200);
+    await response.arrayBuffer();
+  }
+  expect(deliveryOptions[0].options.width).toBe(256);
+  expect(deliveryOptions[1].options.width).toBeUndefined();
+  expect(deliveryOptions[1].options.quality).toBeUndefined();
+  const invalid = await reference(
+    new Request("http://localhost/?size=99999"),
+    context,
+  );
+  expect(invalid.status).toBe(400);
+  expect(deliveryRequests).toHaveLength(2);
+});
+
+test("older private images generate a missing derivative once before retrying delivery", async () => {
+  rows = [{ ...base, reference_image_public_id: "private/reference" }];
+  deliveryStatuses = [401, 200];
+  const response = await reference(new Request("http://localhost"), {
+    params: Promise.resolve({ id: requestId }),
+  });
+  expect(response.status).toBe(200);
+  await response.arrayBuffer();
+  expect(deliveryRequests).toHaveLength(2);
+  expect(eagerRequests).toEqual([
+    {
+      id: "private/reference",
+      options: {
+        type: "authenticated",
+        resource_type: "image",
+        eager: [
+          { crop: "limit", width: 640, quality: "auto:eco", format: "webp" },
+        ],
+      },
+    },
+  ]);
+});
+
+test("CDN failures return a useful error without falling back to uncompressed downloads", async () => {
+  rows = [{ ...base, reference_image_public_id: "private/reference" }];
+  for (const status of [500, 401, "timeout"]) {
+    deliveryStatuses = [status, status];
+    const response = await reference(new Request("http://localhost"), {
+      params: Promise.resolve({ id: requestId }),
+    });
+    expect(response.status).toBe(502);
+    expect(await response.json()).toEqual({
+      error: "Reference image unavailable. Please retry.",
+    });
+  }
 });

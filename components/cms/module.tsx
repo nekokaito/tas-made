@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
+import { ReferencePhoto } from "@/components/share/reference-photo";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -31,6 +32,9 @@ import {
 } from "@/components/ui/alert-dialog";
 import { CmsForm } from "./forms";
 import { CustomerThumbnail } from "./customer-thumbnail";
+import { RequestCustomer } from "./request-customer";
+import { CustomRequestCards } from "./custom-request-cards";
+import { CustomerCards } from "./customer-cards";
 import {
   ApiError,
   cmsApi,
@@ -59,7 +63,9 @@ const columns: Record<string, string[]> = {
   users: ["image_url", "name", "email", "phone", "is_blocked", "created_at"],
   "custom-orders": [
     "product_code",
+    "reference_image_public_id",
     "title",
+    "requested_by",
     "status",
     "quoted_price",
     "created_at",
@@ -188,14 +194,21 @@ function Details({
         )
       )}
       {section === "custom-orders" && row.reference_image_public_id && (
-        <Image
+        <ReferencePhoto
           src={`/api/cms/reference/${row.id}`}
           alt="Customer reference"
-          width={400}
-          height={240}
-          unoptimized
-          className="h-48 w-full rounded-lg object-contain"
+          className="h-52 w-full sm:h-80"
+          fullSizeSrc={`/api/cms/reference/${row.id}?size=original`}
         />
+      )}
+      {section === "custom-orders" && (
+        <section className="space-y-3 rounded-lg border p-4">
+          <h3 className="font-semibold">Requested by</h3>
+          <RequestCustomer
+            customer={related?.customer}
+            ordered={row.status === "ordered"}
+          />
+        </section>
       )}
       <dl className="grid gap-3 text-sm">
         {detailKeys
@@ -205,7 +218,7 @@ function Details({
               <dt className="text-muted-foreground">
                 {key === "product_code" ? "Product ID" : label(key)}
               </dt>
-              <dd className="min-w-0 whitespace-pre-wrap break-words">
+              <dd className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]">
                 {display(row[key], key)}
               </dd>
             </div>
@@ -213,6 +226,7 @@ function Details({
       </dl>
       {related &&
         Object.entries(related).map(([key, value]) => {
+          if (section === "custom-orders" && key === "customer") return null;
           const records = Array.isArray(value)
             ? value
             : value && typeof value === "object"
@@ -266,7 +280,7 @@ function Details({
                           <dt className="text-muted-foreground">
                             {label(field)}
                           </dt>
-                          <dd className="max-w-full break-words">
+                          <dd className="max-w-full [overflow-wrap:anywhere]">
                             {display(record[field], field)}
                           </dd>
                         </div>
@@ -849,9 +863,21 @@ export function CmsModule({ section }: { section: string }) {
                   ))}
                 </ul>
               )}
+              {section === "custom-orders" && list.data.rows.length > 0 && (
+                <CustomRequestCards
+                  rows={list.data.rows}
+                  renderActions={renderActions}
+                />
+              )}
+              {section === "users" && list.data.rows.length > 0 && (
+                <CustomerCards
+                  rows={list.data.rows}
+                  renderActions={renderActions}
+                />
+              )}
               <div
                 className={
-                  section === "products"
+                  ["products", "custom-orders", "users"].includes(section)
                     ? "hidden overflow-x-auto md:block"
                     : "overflow-x-auto"
                 }
@@ -867,7 +893,10 @@ export function CmsModule({ section }: { section: string }) {
                         >
                           {key === "product_code"
                             ? "Product ID"
-                            : key === "image_url"
+                            : [
+                                  "image_url",
+                                  "reference_image_public_id",
+                                ].includes(key)
                               ? "Image"
                               : label(key)}
                         </th>
@@ -885,7 +914,27 @@ export function CmsModule({ section }: { section: string }) {
                             key={key}
                             className={`max-w-72 px-5 py-4 ${key === "status" ? "whitespace-nowrap" : "break-words"}`}
                           >
-                            {section === "users" && key === "image_url" ? (
+                            {section === "custom-orders" &&
+                            key === "requested_by" ? (
+                              <RequestCustomer
+                                customer={record.customer}
+                                ordered={record.status === "ordered"}
+                              />
+                            ) : section === "custom-orders" &&
+                              key === "reference_image_public_id" ? (
+                              record.reference_image_public_id ? (
+                                <ReferencePhoto
+                                  src={`/api/cms/reference/${record.id}?size=thumbnail`}
+                                  fullSizeSrc={`/api/cms/reference/${record.id}?size=original`}
+                                  alt="Customer reference"
+                                  className="size-16 min-w-16 bg-muted"
+                                />
+                              ) : (
+                                <span className="text-xs text-muted-foreground">
+                                  No image
+                                </span>
+                              )
+                            ) : section === "users" && key === "image_url" ? (
                               <CustomerThumbnail imageUrl={record.image_url} />
                             ) : section === "products" &&
                               key === "image_url" ? (
@@ -970,6 +1019,11 @@ export function CmsModule({ section }: { section: string }) {
         }}
       >
         <DialogContent
+          className={
+            ["custom-orders", "users"].includes(section)
+              ? "p-4 sm:p-6"
+              : undefined
+          }
           onEscapeKeyDown={(event) => {
             if (mutation.isPending) event.preventDefault();
           }}

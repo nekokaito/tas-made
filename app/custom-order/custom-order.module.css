@@ -371,8 +371,8 @@
   font-size: 12px;
 }
 .detailPhoto {
-  width: min(100%, 420px);
-  height: 280px;
+  width: min(100%, 640px);
+  height: 420px;
   overflow: hidden;
   margin-top: 30px;
   border-radius: 20px;

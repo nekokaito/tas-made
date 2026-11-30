@@ -4,7 +4,10 @@ import {
   customRequestInput,
   customRequestDecision,
 } from "@/lib/custom-request-input";
-import { cleanupRequestImage } from "@/lib/custom-request-media";
+import {
+  cleanupRequestImage,
+  REQUEST_IMAGE_PREVIEWS,
+} from "@/lib/custom-request-media";
 import { readImageForm, uploadImage } from "@/lib/media";
 import type { Database } from "@/types/database";
 
@@ -133,6 +136,7 @@ export async function POST(request: Request) {
       if (file instanceof File) {
         const asset = await uploadImage(file, publicId, {
           type: "authenticated",
+          eager: Object.values(REQUEST_IMAGE_PREVIEWS),
         });
         if (asset.public_id !== publicId) {
           console.error("Custom reference upload ownership mismatch", {
