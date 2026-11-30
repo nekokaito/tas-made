@@ -56,7 +56,7 @@ export async function uploadImage(
         ...options,
         public_id: publicId,
         resource_type: "image",
-        type: "upload",
+        type: options.type === "authenticated" ? "authenticated" : "upload",
         allowed_formats: ["jpg", "jpeg", "png", "webp"],
         overwrite: false,
       },

@@ -39,7 +39,7 @@ const searchColumns: Record<Resource, string[]> = {
   products: ["name", "product_code"],
   categories: ["name", "slug"],
   users: ["name", "email", "phone"],
-  "custom-orders": ["title"],
+  "custom-orders": ["title", "product_code"],
   orders: ["order_number", "customer_name", "customer_phone"],
   payments: ["transaction_id", "sender_number", "receiver_number"],
   "payment-methods": ["account_name", "account_number"],
@@ -191,8 +191,7 @@ export async function getCms(request: Request, path: string[]) {
     .order(sortColumn, {
       ascending: sort === "oldest" || sort === "name" || sort === "price",
     })
-    .order("id", { ascending: true })
-    .range((page - 1) * pageSize, page * pageSize - 1);
+    .order("id", { ascending: true });
   if (q) {
     const terms = searchColumns[resource].map(
       (column) => `${column}.ilike.%${q}%`,
@@ -242,13 +241,38 @@ export async function getCms(request: Request, path: string[]) {
     }
     query = query.gte("created_at", range.from).lt("created_at", range.to);
   }
-  const result = await query;
+  const batchSize = resource === "custom-orders" ? 500 : pageSize;
+  const offset = resource === "custom-orders" ? 0 : (page - 1) * pageSize;
+  const result = await query.range(offset, offset + batchSize - 1);
   checkDatabase(result.error);
-  const rows = result.data?.map((row) => {
+  if (resource === "custom-orders" && !result.data)
+    throw new CmsError(503, "Custom requests could not be loaded.");
+  const records = result.data ?? [];
+  if (resource === "custom-orders") {
+    let lastBatchSize = records.length;
+    for (
+      let start = batchSize;
+      lastBatchSize === batchSize;
+      start += batchSize
+    ) {
+      const batch = await query.range(start, start + batchSize - 1);
+      checkDatabase(batch.error);
+      if (!batch.data)
+        throw new CmsError(503, "Custom requests could not be loaded.");
+      records.push(...batch.data);
+      lastBatchSize = batch.data.length;
+    }
+  }
+  const rows = records.map((row) => {
     if ("reference_image_url" in row) row.reference_image_url = null;
     return row;
   });
-  return { rows, total: result.count, page, pageSize };
+  return {
+    rows,
+    total: resource === "custom-orders" ? rows.length : result.count,
+    page,
+    pageSize,
+  };
 }
 
 export async function writeCms(request: Request, path: string[]) {

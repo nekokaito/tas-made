@@ -1,6 +1,7 @@
 "use client";
 
 import { create } from "zustand";
+import type { SessionScope } from "./session-scope";
 
 type SessionState = {
   status: "loading" | "authenticated" | "guest" | "error";
@@ -13,13 +14,16 @@ export const useSessionStore = create<SessionState>(() => ({
   expiresAt: null,
 }));
 
-export const SESSION_CHANGED = "tasmade-session-changed";
+export function sessionChangeEvent(scope: SessionScope) {
+  return `tasmade-session-changed:${scope}`;
+}
 
-export function notifySessionChanged() {
+export function notifySessionChanged(scope: SessionScope = "customer") {
   if (typeof window === "undefined") return;
-  window.dispatchEvent(new Event(SESSION_CHANGED));
+  const eventName = sessionChangeEvent(scope);
+  window.dispatchEvent(new Event(eventName));
   if (typeof BroadcastChannel !== "undefined") {
-    const channel = new BroadcastChannel(SESSION_CHANGED);
+    const channel = new BroadcastChannel(eventName);
     channel.postMessage("changed");
     channel.close();
   }

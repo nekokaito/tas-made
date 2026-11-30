@@ -5,14 +5,16 @@ import { usePathname, useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@/lib/supabase/client";
 import { customerSessionOptions } from "@/lib/auth/use-customer-session";
-import { SESSION_CHANGED, useSessionStore } from "@/lib/auth/session-store";
+import { sessionChangeEvent, useSessionStore } from "@/lib/auth/session-store";
 import { resetSessionCache } from "@/lib/auth/session-cache";
+import { sessionScope } from "@/lib/auth/session-scope";
 
 export function SessionManager() {
   const pathname = usePathname();
   const router = useRouter();
   const cache = useQueryClient();
-  const cms = pathname === "/cms" || pathname.startsWith("/cms/");
+  const scope = sessionScope(pathname);
+  const cms = scope === "cms";
   const session = useQuery({
     ...customerSessionOptions,
     queryKey: cms ? ["cms", "session"] : customerSessionOptions.queryKey,
@@ -57,18 +59,19 @@ export function SessionManager() {
   ]);
 
   useEffect(() => {
-    const client = createClient();
+    const client = createClient(scope);
+    const eventName = sessionChangeEvent(scope);
     const changed = () => {
       useSessionStore.setState({ status: "loading", expiresAt: null });
-      resetSessionCache(cache);
+      resetSessionCache(cache, scope);
       router.refresh();
     };
     const channel =
       typeof BroadcastChannel !== "undefined"
-        ? new BroadcastChannel(SESSION_CHANGED)
+        ? new BroadcastChannel(eventName)
         : null;
     if (channel) channel.onmessage = changed;
-    window.addEventListener(SESSION_CHANGED, changed);
+    window.addEventListener(eventName, changed);
     let identity: string | null | undefined;
     const {
       data: { subscription },
@@ -86,9 +89,9 @@ export function SessionManager() {
     return () => {
       channel?.close();
       subscription.unsubscribe();
-      window.removeEventListener(SESSION_CHANGED, changed);
+      window.removeEventListener(eventName, changed);
     };
-  }, [cache, cms, router]);
+  }, [cache, scope, router]);
 
   useEffect(() => {
     const expiresAt = session.data?.expiresAt;
@@ -101,12 +104,12 @@ export function SessionManager() {
         return;
       }
       useSessionStore.setState({ status: "guest", expiresAt: null });
-      resetSessionCache(cache);
+      resetSessionCache(cache, scope);
       cache.setQueryData(
         cms ? ["cms", "session"] : ["customer", "session"],
         null,
       );
-      void createClient()
+      void createClient(scope)
         .auth.signOut({ scope: "local" })
         .then(({ error }) => {
           if (error)
@@ -121,6 +124,6 @@ export function SessionManager() {
       window.removeEventListener("focus", check);
       document.removeEventListener("visibilitychange", check);
     };
-  }, [session.data?.expiresAt, cache, cms]);
+  }, [session.data?.expiresAt, cache, cms, scope]);
   return null;
 }

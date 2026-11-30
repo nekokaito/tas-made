@@ -1,7 +1,7 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { CmsError, checkDatabase } from "./errors";
-import { requireSession } from "@/lib/auth/session";
+import { requireSession, checkSessionServiceError } from "@/lib/auth/session";
 
 export function sameOrigin(request: Request) {
   const origin = request.headers.get("origin");
@@ -23,16 +23,10 @@ export function sameOrigin(request: Request) {
 }
 
 export async function requireAdmin() {
-  const supabase = await createClient();
+  const supabase = await createClient("cms");
   const { data: identity, error } = await supabase.auth.getUser();
+  checkSessionServiceError(error);
   if (error || !identity.user) {
-    if (
-      error &&
-      error.status !== undefined &&
-      (error.status === 0 || error.status >= 500)
-    ) {
-      throw new CmsError(503, "Authentication is unavailable. Please retry.");
-    }
     throw new CmsError(401, "Sign in with an admin account.");
   }
   const expiresAt = await requireSession(supabase, identity.user.id);

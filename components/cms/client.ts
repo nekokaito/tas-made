@@ -33,7 +33,7 @@ export async function cmsApi<T>(
       options?.method &&
       options.method !== "GET")
   )
-    notifySessionChanged();
+    notifySessionChanged("cms");
   if (!response.ok)
     throw new ApiError(
       response.status,

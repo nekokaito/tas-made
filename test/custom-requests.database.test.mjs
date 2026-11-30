@@ -1,0 +1,255 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { createDatabase } from "./cms-db.mjs";
+
+test("custom requests enforce ownership, pending submission, admin review and customer-only acceptance", async () => {
+  const db = await createDatabase();
+  const admin = randomUUID(),
+    customer = randomUUID(),
+    other = randomUUID();
+  const actor = (id, sql, values = []) =>
+    db.transaction(async (tx) => {
+      await tx.exec("set local role authenticated");
+      await tx.query("select set_config('request.jwt.claim.sub',$1,true)", [
+        id,
+      ]);
+      return tx.query(sql, values);
+    });
+  const submit =
+    "select public.customer_submit_request($1,'Custom cat','A blue crochet cat',null,null)";
+  const decision = "select public.customer_review_quote($1,$2)";
+  try {
+    await db.query(
+      "insert into auth.users(id,email) values($1,'admin@requests.invalid'),($2,'one@requests.invalid'),($3,'two@requests.invalid')",
+      [admin, customer, other],
+    );
+    await db.query(
+      "insert into public.admins(id,name,email) values($1,'Admin','')",
+      [admin],
+    );
+    await db.query(
+      "insert into public.users(id,name,email,phone) values($1,'One','','01700000000'),($2,'Two','','01700000001')",
+      [customer, other],
+    );
+    const id = randomUUID();
+    const photoId = randomUUID();
+    const photoPublicId = `tasmade/custom-orders/${customer}/${photoId}`;
+    await actor(
+      customer,
+      "select public.customer_submit_request($1,'Photo request','A blue crochet cat',null,$2)",
+      [photoId, photoPublicId],
+    );
+    assert.equal(
+      (
+        await actor(
+          customer,
+          "select reference_image_public_id from public.custom_orders where id=$1",
+          [photoId],
+        )
+      ).rows[0].reference_image_public_id,
+      photoPublicId,
+    );
+    await assert.rejects(
+      actor(
+        customer,
+        "select public.customer_submit_request($1,'Photo request','A blue crochet cat',null,$2)",
+        [randomUUID(), photoPublicId],
+      ),
+      { code: "23514" },
+    );
+    await assert.rejects(
+      actor(
+        customer,
+        "select public.customer_submit_request($1,'','A blue crochet cat',null,null)",
+        [randomUUID()],
+      ),
+      { code: "23514" },
+    );
+    await assert.rejects(
+      actor(
+        customer,
+        "select public.customer_submit_request($1,'Custom cat','Short',null,null)",
+        [randomUUID()],
+      ),
+      { code: "23514" },
+    );
+    await assert.rejects(
+      actor(
+        customer,
+        "select public.customer_submit_request($1,'Custom cat','A blue crochet cat',$2,null)",
+        [randomUUID(), randomUUID()],
+      ),
+      { code: "P0002" },
+    );
+    await actor(customer, submit, [id]);
+    await actor(customer, submit, [id]);
+    const pending = (
+      await actor(customer, "select * from public.custom_orders")
+    ).rows;
+    assert.equal(pending.length, 2);
+    assert.equal(pending[0].status, "pending");
+    assert.equal(pending[0].quoted_price, null);
+    assert.equal(
+      (await actor(other, "select * from public.custom_orders")).rows.length,
+      0,
+    );
+    assert.equal(
+      (await actor(admin, "select * from public.custom_orders")).rows.length,
+      2,
+    );
+    await assert.rejects(actor(other, submit, [id]), { code: "42501" });
+    await assert.rejects(actor(admin, submit, [randomUUID()]), {
+      code: "42501",
+    });
+    await assert.rejects(
+      actor(
+        customer,
+        "select public.customer_submit_request($1,'Changed','A blue crochet cat',null,null)",
+        [id],
+      ),
+      { code: "40001" },
+    );
+    await assert.rejects(actor(customer, decision, [id, "accepted"]), {
+      code: "40001",
+    });
+    await assert.rejects(
+      actor(
+        customer,
+        "select public.cms_review_request($1,'quoted',100,'Note')",
+        [id],
+      ),
+      { code: "42501" },
+    );
+    await actor(
+      admin,
+      "select public.cms_review_request($1,'quoted',450.50,'We can make this in cotton')",
+      [id],
+    );
+    const quoted = (
+      await actor(customer, "select * from public.custom_orders where id=$1", [
+        id,
+      ])
+    ).rows[0];
+    assert.equal(quoted.status, "quoted");
+    assert.equal(Number(quoted.quoted_price), 450.5);
+    assert.equal(quoted.admin_note, "We can make this in cotton");
+    await assert.rejects(actor(other, decision, [id, "accepted"]), {
+      code: "P0002",
+    });
+    await assert.rejects(actor(admin, decision, [id, "accepted"]), {
+      code: "42501",
+    });
+    await actor(customer, decision, [id, "accepted"]);
+    await Promise.all([
+      actor(customer, decision, [id, "accepted"]),
+      actor(customer, decision, [id, "accepted"]),
+    ]);
+    const accepted = (
+      await actor(customer, "select * from public.custom_orders where id=$1", [
+        id,
+      ])
+    ).rows[0];
+    assert.equal(accepted.status, "accepted");
+    assert.ok(accepted.accepted_at);
+    const items = (
+      await db.query(
+        "select * from public.cart_items where custom_order_id=$1",
+        [id],
+      )
+    ).rows;
+    assert.equal(items.length, 1);
+    assert.equal(items[0].quantity, 1);
+    await assert.rejects(actor(customer, decision, [id, "declined"]), {
+      code: "40001",
+    });
+    await assert.rejects(
+      actor(
+        customer,
+        "update public.custom_orders set quoted_price=1 where id=$1",
+        [id],
+      ),
+      { code: "42501" },
+    );
+    await assert.rejects(
+      actor(
+        admin,
+        "select public.cms_review_request($1,'quoted',1,'Changed')",
+        [id],
+      ),
+      { code: "40001" },
+    );
+    assert.equal(
+      (
+        await db.query(
+          "select count(*)::int n from public.notifications where custom_order_id=$1",
+          [id],
+        )
+      ).rows[0].n,
+      1,
+    );
+    const declined = randomUUID();
+    await actor(customer, submit, [declined]);
+    await actor(admin, "select public.cms_review_request($1,'quoted',200,'')", [
+      declined,
+    ]);
+    await actor(customer, decision, [declined, "declined"]);
+    await assert.rejects(actor(customer, decision, [declined, "accepted"]), {
+      code: "40001",
+    });
+    assert.equal(
+      (
+        await db.query(
+          "select count(*)::int n from public.cart_items where custom_order_id=$1",
+          [declined],
+        )
+      ).rows[0].n,
+      0,
+    );
+    const rejected = randomUUID();
+    await actor(customer, submit, [rejected]);
+    await assert.rejects(
+      actor(admin, "select public.cms_review_request($1,'rejected',null,'')", [
+        rejected,
+      ]),
+      { code: "23514" },
+    );
+    await actor(
+      admin,
+      "select public.cms_review_request($1,'rejected',null,'We cannot make this design')",
+      [rejected],
+    );
+    assert.equal(
+      (
+        await actor(
+          customer,
+          "select admin_note from public.custom_orders where id=$1",
+          [rejected],
+        )
+      ).rows[0].admin_note,
+      "We cannot make this design",
+    );
+    await actor(admin, "select public.cms_block_customer($1,true,'Blocked')", [
+      customer,
+    ]);
+    assert.equal(
+      (await actor(customer, "select * from public.custom_orders")).rows.length,
+      0,
+    );
+    await assert.rejects(actor(customer, submit, [randomUUID()]), {
+      code: "42501",
+    });
+    await assert.rejects(actor(customer, decision, [id, "accepted"]), {
+      code: "42501",
+    });
+    await assert.rejects(
+      db.transaction(async (tx) => {
+        await tx.exec("set local role anon");
+        return tx.query(submit, [randomUUID()]);
+      }),
+      { code: "42501" },
+    );
+  } finally {
+    await db.close();
+  }
+});

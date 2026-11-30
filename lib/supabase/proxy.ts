@@ -2,17 +2,18 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseConfig } from "./config";
 import type { Database } from "@/types/database";
-import {
-  SESSION_MAX_AGE_SECONDS,
-  sessionExpiresAt,
-} from "@/lib/auth/session-policy";
+import { sessionExpiresAt } from "@/lib/auth/session-policy";
+import { sessionCookieOptions, sessionScope } from "@/lib/auth/session-scope";
 
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
   const { url, publishableKey } = getSupabaseConfig();
 
   const supabase = createServerClient<Database>(url, publishableKey, {
-    cookieOptions: { maxAge: SESSION_MAX_AGE_SECONDS },
+    cookieOptions: sessionCookieOptions(
+      url,
+      sessionScope(request.nextUrl.pathname),
+    ),
     cookies: {
       getAll() {
         return request.cookies.getAll();

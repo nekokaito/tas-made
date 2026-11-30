@@ -9,6 +9,7 @@ const customer = {
   created_at: "2026-11-28T00:00:00Z",
 };
 let authenticated,
+  lookupError,
   profile,
   authError,
   signupSession,
@@ -28,7 +29,7 @@ const client = {
     }),
     getUser: async () => ({
       data: { user: authenticated ? { id: customer.id } : null },
-      error: null,
+      error: lookupError,
     }),
     signInWithPassword: async () => {
       calls++;
@@ -70,6 +71,7 @@ mock.module("../lib/supabase/server", () => ({
   createClient: async () => client,
 }));
 const session = await import("../app/api/auth/session/route");
+const cmsSession = await import("../app/api/cms/session/route");
 const signup = await import("../app/api/auth/signup/route");
 const callback = await import("../app/auth/callback/route");
 const credentials = { email: customer.email, password: "my-cozy-password" };
@@ -87,12 +89,31 @@ const request = (path, method, data, origin = "http://localhost") =>
   });
 beforeEach(() => {
   authenticated = false;
+  lookupError = null;
   profile = customer;
   authError = null;
   signupSession = false;
   lastSignup = null;
   signouts = 0;
   calls = 0;
+});
+
+test("temporary auth failures preserve login and do not masquerade as expired sessions", async () => {
+  authenticated = true;
+  for (const [status, expected] of [
+    [429, 429],
+    [408, 503],
+    [0, 503],
+    [503, 503],
+  ]) {
+    lookupError = { status };
+    expect((await session.GET()).status).toBe(expected);
+    expect((await cmsSession.GET()).status).toBe(expected);
+    expect(signouts).toBe(0);
+    expect(authenticated).toBe(true);
+  }
+  lookupError = null;
+  expect((await session.GET()).status).toBe(200);
 });
 
 test("customer login creates a verified customer session and logout clears it", async () => {

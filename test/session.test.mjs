@@ -65,6 +65,12 @@ test("server rejects expired, mismatched and unverifiable identities", async () 
   await expect(
     requireSession(client(now, "user", { status: 503 }), "user"),
   ).rejects.toMatchObject({ status: 503 });
+  await expect(
+    requireSession(client(now, "user", { status: 429 }), "user"),
+  ).rejects.toMatchObject({ status: 429 });
+  await expect(
+    requireSession(client(now, "user", { status: 408 }), "user"),
+  ).rejects.toMatchObject({ status: 503 });
 });
 
 test("account changes clear private caches and cancel stale requests while retaining public data", async () => {
@@ -88,8 +94,26 @@ test("account changes clear private caches and cancel stale requests while retai
   await pending;
   expect(cache.getQueryData(["customer", "session"])).toBeUndefined();
   expect(cache.getQueryData(["customer", "favorites", "old"])).toBeUndefined();
-  expect(cache.getQueryData(["cms", "orders"])).toBeUndefined();
+  expect(cache.getQueryData(["cms", "orders"])).toEqual(["private"]);
   expect(cache.getQueryData(["customer", "photo"])).toBeUndefined();
   expect(cache.getQueryData(["catalog"])).toEqual(["public"]);
+  cache.clear();
+});
+
+test("CMS logout clears only CMS queries and keeps the customer session", () => {
+  const cache = new QueryClient();
+  cache.setQueryData(["customer", "session"], { customer: { id: "customer" } });
+  cache.setQueryData(["customer", "custom-orders", "customer"], ["request"]);
+  cache.setQueryData(["cms", "session"], { admin: { id: "admin" } });
+  cache.setQueryData(["cms", "orders"], ["order"]);
+  resetSessionCache(cache, "cms");
+  expect(cache.getQueryData(["cms", "session"])).toBeUndefined();
+  expect(cache.getQueryData(["cms", "orders"])).toBeUndefined();
+  expect(cache.getQueryData(["customer", "session"])).toEqual({
+    customer: { id: "customer" },
+  });
+  expect(cache.getQueryData(["customer", "custom-orders", "customer"])).toEqual(
+    ["request"],
+  );
   cache.clear();
 });

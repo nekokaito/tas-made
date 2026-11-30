@@ -2,7 +2,9 @@
 
 import { productHref } from "@/lib/product-url";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCustomerSession } from "@/lib/auth/use-customer-session";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, ImagePlus, PackageOpen } from "lucide-react";
@@ -11,37 +13,16 @@ import CatalogState from "@/components/products/catalog-state";
 import { useCartStore } from "@/lib/cart-store";
 import type { Product } from "@/types/product";
 import {
-  getCustomOrders,
-  saveCustomOrder,
+  customRequestApi,
+  type CustomOrderList,
   type CustomOrder,
 } from "@/lib/custom-orders";
 import styles from "./custom-order.module.css";
 import BagTrigger from "@/components/share/bag-trigger";
+import { RequestContact } from "./request-contact";
 
-const MAX_PHOTO_SIZE = 5 * 1024 * 1024;
+const MAX_PHOTO_SIZE = 4 * 1024 * 1024;
 const ALLOWED_PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
-
-function Photo({ photo, alt }: { photo: Blob; alt: string }) {
-  const [url, setUrl] = useState("");
-
-  useEffect(() => {
-    const reader = new FileReader();
-    reader.onload = () => setUrl(String(reader.result));
-    reader.readAsDataURL(photo);
-    return () => reader.abort();
-  }, [photo]);
-
-  return url ? (
-    <Image
-      src={url}
-      alt={alt}
-      width={420}
-      height={280}
-      unoptimized
-      className={styles.photo}
-    />
-  ) : null;
-}
 
 function statusLabel(status: CustomOrder["status"]) {
   const labels = {
@@ -49,7 +30,8 @@ function statusLabel(status: CustomOrder["status"]) {
     quoted: "Quote ready",
     accepted: "Proposal accepted",
     rejected: "Rejected",
-    cancelled: "Cancelled",
+    declined: "Proposal declined",
+    ordered: "Ordered",
   };
   return labels[status];
 }
@@ -59,165 +41,162 @@ function productFromCustomOrder(
   products: Product[],
 ): Product {
   const reference = products.find(
-    (product) => product.id === order.referenceProductId,
+    (product) => product.id === order.reference_product_id,
   );
   return {
     id: `custom:${order.id}`,
     customOrderId: order.id,
+    productCode: order.product_code,
     name: order.title,
-    price: order.quotedPrice ?? 0,
+    price: order.quoted_price ?? 0,
     image: reference?.image ?? "/tas-logo.png",
     description: order.description,
   };
 }
 
 export default function CustomOrderPage() {
+  const { data } = useCustomerSession();
+  return <CustomOrderContent key={data?.customer.id ?? "guest"} />;
+}
+
+function CustomOrderContent() {
   const catalog = useCatalog();
   const { data } = catalog;
   const products = data?.products ?? [];
-  const [orders, setOrders] = useState<CustomOrder[]>([]);
-  const [loading, setLoading] = useState(true);
+  const session = useCustomerSession();
+  const customerId = session.data?.customer.id;
+  const cache = useQueryClient();
+  const requests = useQuery({
+    queryKey: ["customer", "custom-orders", customerId],
+    enabled: !!customerId,
+    queryFn: async ({ signal }) => {
+      const data = await customRequestApi<CustomOrderList>({ signal });
+      if (data.customerId !== customerId)
+        throw new Error("Your account changed. Please reload.");
+      return data;
+    },
+    retry: false,
+    refetchInterval: 30_000,
+  });
+  const orders = requests.data?.orders ?? [];
+  const loading = session.isPending || (!!customerId && requests.isPending);
   const [view, setView] = useState<"list" | "form">("list");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [customerName, setCustomerName] = useState("");
-  const [contact, setContact] = useState("");
   const [referenceProductId, setReferenceProductId] = useState("");
   const [photo, setPhoto] = useState<File | null>(null);
   const [error, setError] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [mockPrice, setMockPrice] = useState("");
-  const [mockNote, setMockNote] = useState("");
+  const [submissionId, setSubmissionId] = useState<string | null>(null);
+  const mutation = useMutation({
+    mutationFn: async (options: RequestInit) => {
+      const result = await customRequestApi<{
+        customerId: string;
+        order: CustomOrder;
+      }>(options);
+      const activeSession = cache.getQueryData<{
+        customer: { id: string };
+      } | null>(["customer", "session"]);
+      if (
+        result.customerId !== customerId ||
+        activeSession?.customer.id !== customerId
+      )
+        throw new Error("Your account changed. Please reload.");
+      return result.order;
+    },
+    onSuccess: (order) => {
+      cache.setQueryData<CustomOrderList>(
+        ["customer", "custom-orders", customerId],
+        (previous) =>
+          previous
+            ? {
+                ...previous,
+                orders: previous.orders.some((item) => item.id === order.id)
+                  ? previous.orders.map((item) =>
+                      item.id === order.id ? order : item,
+                    )
+                  : [order, ...previous.orders],
+              }
+            : previous,
+      );
+    },
+    onSettled: () =>
+      cache.invalidateQueries({
+        queryKey: ["customer", "custom-orders", customerId],
+      }),
+  });
+  const saving = mutation.isPending;
   const addCustomOrderItem = useCartStore((state) => state.addCustomOrderItem);
   const bagItems = useCartStore((state) => state.items);
   const selected = orders.find((order) => order.id === selectedId);
   const referenceProduct = selected
-    ? products.find((product) => product.id === selected.referenceProductId)
+    ? products.find((product) => product.id === selected.reference_product_id)
     : null;
-
-  useEffect(() => {
-    getCustomOrders()
-      .then(setOrders)
-      .catch(() =>
-        setError("We couldn't load your saved requests on this device."),
-      )
-      .finally(() => setLoading(false));
-  }, []);
 
   async function submitOrder(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving) return;
     setError("");
-    setSaving(true);
-    const order: CustomOrder = {
-      id: crypto.randomUUID(),
-      createdAt: new Date().toISOString(),
-      title: title.trim(),
-      description: description.trim(),
-      customerName: customerName.trim(),
-      contact: contact.trim(),
-      referenceProductId: referenceProductId || null,
-      photo,
-      status: "pending",
-      quotedPrice: null,
-      adminNote: "",
-      acceptedAt: null,
-    };
-
+    const id = submissionId ?? crypto.randomUUID();
+    setSubmissionId(id);
+    const form = new FormData();
+    form.set(
+      "data",
+      JSON.stringify({
+        id,
+        title,
+        description,
+        referenceProductId: referenceProductId || null,
+      }),
+    );
+    if (photo) form.set("image", photo);
     try {
-      await saveCustomOrder(order);
-      setOrders((current) => [order, ...current]);
+      const order = await mutation.mutateAsync({ method: "POST", body: form });
+      cache.setQueryData<CustomOrderList>(
+        ["customer", "custom-orders", customerId],
+        (previous) => ({
+          customerId: customerId!,
+          orders: [
+            order,
+            ...(previous?.orders ?? []).filter((item) => item.id !== order.id),
+          ],
+        }),
+      );
       setSelectedId(order.id);
-      setMockPrice("");
-      setMockNote("");
       setView("list");
       setTitle("");
       setDescription("");
-      setCustomerName("");
-      setContact("");
       setReferenceProductId("");
       setPhoto(null);
-    } catch {
-      setError("Your request could not be saved. Please try again.");
-    } finally {
-      setSaving(false);
+      setSubmissionId(null);
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Your request could not be submitted. Please retry.",
+      );
     }
   }
 
-  async function cancelRequest() {
-    if (!selected || selected.status !== "pending") return;
-    setSaving(true);
+  async function reviewProposal(status: "accepted" | "declined") {
+    if (!selected || selected.status !== "quoted" || saving) return;
     setError("");
-    const updated: CustomOrder = { ...selected, status: "cancelled" };
     try {
-      await saveCustomOrder(updated);
-      setOrders((current) =>
-        current.map((order) => (order.id === updated.id ? updated : order)),
+      const order = await mutation.mutateAsync({
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: selected.id, status }),
+      });
+      if (order.status === "accepted") {
+        await useCartStore.persist.rehydrate();
+        addCustomOrderItem(productFromCustomOrder(order, products));
+      }
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Your decision could not be saved. Please retry.",
       );
-    } catch {
-      setError("Your request could not be cancelled. Please try again.");
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  async function acceptProposal() {
-    if (
-      !selected ||
-      selected.status !== "quoted" ||
-      selected.quotedPrice === null
-    )
-      return;
-    setSaving(true);
-    setError("");
-    const updated: CustomOrder = {
-      ...selected,
-      status: "accepted",
-      acceptedAt: new Date().toISOString(),
-    };
-    try {
-      await saveCustomOrder(updated);
-      await useCartStore.persist.rehydrate();
-      addCustomOrderItem(productFromCustomOrder(updated, products));
-      setOrders((current) =>
-        current.map((order) => (order.id === updated.id ? updated : order)),
-      );
-    } catch {
-      setError("The proposal could not be accepted. Please try again.");
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  async function applyMockDecision(status: CustomOrder["status"]) {
-    if (
-      !selected ||
-      selected.status === "accepted" ||
-      selected.status === "cancelled"
-    )
-      return;
-    const price = Number(mockPrice);
-    if (status === "quoted" && (!Number.isFinite(price) || price <= 0)) {
-      setError("Enter a quoted cost greater than zero to send a proposal.");
-      return;
-    }
-    setSaving(true);
-    setError("");
-    const updated: CustomOrder = {
-      ...selected,
-      status,
-      quotedPrice: status === "quoted" ? price : null,
-      adminNote: status === "pending" ? "" : mockNote.trim(),
-    };
-    try {
-      await saveCustomOrder(updated);
-      setOrders((current) =>
-        current.map((order) => (order.id === updated.id ? updated : order)),
-      );
-    } catch {
-      setError("The demo status could not be saved. Please try again.");
-    } finally {
-      setSaving(false);
     }
   }
 
@@ -230,7 +209,7 @@ export default function CustomOrderPage() {
       !ALLOWED_PHOTO_TYPES.includes(file.type) ||
       file.size > MAX_PHOTO_SIZE
     ) {
-      setError("Choose a JPG, PNG, or WebP image smaller than 5 MB.");
+      setError("Choose a JPG, PNG, or WebP image smaller than 4 MiB.");
       setPhoto(null);
       return;
     }
@@ -252,13 +231,31 @@ export default function CustomOrderPage() {
           </p>
         </header>
 
-        {error && (
-          <p className={styles.error} role="alert">
-            {error}
-          </p>
+        {(error || session.error || requests.error) && (
+          <div role="alert" className={styles.error}>
+            {error || session.error?.message || requests.error?.message}
+            <button
+              type="button"
+              className={styles.textButton}
+              onClick={() =>
+                void (customerId ? requests.refetch() : session.refetch())
+              }
+            >
+              Retry
+            </button>
+          </div>
         )}
-
-        {view === "form" ? (
+        {!loading && !customerId ? (
+          <section className={styles.empty}>
+            <h2 className="loubag-font">Sign in to send a custom request</h2>
+            <p>
+              Your requests and our proposals will be saved to your account.
+            </p>
+            <Link href="/login" className={styles.primaryButton}>
+              Sign in <ArrowRight size={18} />
+            </Link>
+          </section>
+        ) : view === "form" ? (
           <section className={styles.panel} aria-labelledby="form-title">
             <button
               type="button"
@@ -278,114 +275,100 @@ export default function CustomOrderPage() {
               us to a product you already love.
             </p>
             <form onSubmit={submitOrder} className={styles.form}>
-              <div className={styles.field}>
-                <label htmlFor="order-title">
-                  What would you like us to make? <span>*</span>
-                </label>
-                <input
-                  id="order-title"
-                  value={title}
-                  onChange={(event) => setTitle(event.target.value)}
-                  placeholder="e.g. A tiny sunflower bouquet"
-                  required
-                  maxLength={100}
-                />
-              </div>
-              <div className={styles.field}>
-                <label htmlFor="order-description">
-                  Tell us about your idea <span>*</span>
-                </label>
-                <textarea
-                  id="order-description"
-                  value={description}
-                  onChange={(event) => setDescription(event.target.value)}
-                  placeholder="Size, colors, details, occasion, or anything else we should know…"
-                  required
-                  minLength={10}
-                  maxLength={2000}
-                  rows={6}
-                />
-              </div>
-              <div className={styles.field}>
-                <label htmlFor="reference-product">
-                  Inspired by one of our products? <em>Optional</em>
-                </label>
-                <select
-                  id="reference-product"
-                  disabled={catalog.isPending || catalog.isError}
-                  value={referenceProductId}
-                  onChange={(event) =>
-                    setReferenceProductId(event.target.value)
-                  }
-                >
-                  <option value="">No product reference</option>
-                  {products.map((product) => (
-                    <option key={product.id} value={product.id}>
-                      {product.name}
-                    </option>
-                  ))}
-                </select>
-                <CatalogState query={catalog} />
-              </div>
-              <div className={styles.field}>
-                <label htmlFor="reference-photo">
-                  Add a reference picture <em>Optional</em>
-                </label>
-                <label className={styles.upload} htmlFor="reference-photo">
-                  <ImagePlus size={22} />
-                  <span>
-                    {photo ? photo.name : "Choose a JPG, PNG, or WebP image"}
-                  </span>
-                  <small>Up to 5 MB</small>
-                </label>
-                <input
-                  id="reference-photo"
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  onChange={(event) => choosePhoto(event.target.files?.[0])}
-                  className={styles.fileInput}
-                />
-              </div>
-              <div className={styles.twoFields}>
+              <fieldset disabled={saving} className="contents">
+                <legend className="sr-only">Custom request details</legend>
                 <div className={styles.field}>
-                  <label htmlFor="customer-name">
-                    Your name <span>*</span>
+                  <label htmlFor="order-title">
+                    What would you like us to make? <span>*</span>
                   </label>
                   <input
-                    id="customer-name"
-                    value={customerName}
-                    onChange={(event) => setCustomerName(event.target.value)}
-                    placeholder="Your name"
+                    id="order-title"
+                    value={title}
+                    onChange={(event) => {
+                      setTitle(event.target.value);
+                      setSubmissionId(null);
+                    }}
+                    placeholder="e.g. A tiny sunflower bouquet"
                     required
                     maxLength={100}
                   />
                 </div>
                 <div className={styles.field}>
-                  <label htmlFor="customer-contact">
-                    Email or phone <span>*</span>
+                  <label htmlFor="order-description">
+                    Tell us about your idea <span>*</span>
                   </label>
-                  <input
-                    id="customer-contact"
-                    value={contact}
-                    onChange={(event) => setContact(event.target.value)}
-                    placeholder="How can we reach you?"
+                  <textarea
+                    id="order-description"
+                    value={description}
+                    onChange={(event) => {
+                      setDescription(event.target.value);
+                      setSubmissionId(null);
+                    }}
+                    placeholder="Size, colors, details, occasion, or anything else we should know…"
                     required
-                    maxLength={120}
+                    minLength={10}
+                    maxLength={2000}
+                    rows={6}
                   />
                 </div>
-              </div>
-              <p className={styles.notice}>
-                Demo mode: your request is saved on this device. You can preview
-                the review steps after saving it.
-              </p>
-              <button
-                className={styles.primaryButton}
-                type="submit"
-                disabled={saving}
-              >
-                {" "}
-                {saving ? "Saving…" : "Save my idea"} <ArrowRight size={18} />
-              </button>
+                <div className={styles.field}>
+                  <label htmlFor="reference-product">
+                    Inspired by one of our products? <em>Optional</em>
+                  </label>
+                  <select
+                    id="reference-product"
+                    disabled={catalog.isPending || catalog.isError}
+                    value={referenceProductId}
+                    onChange={(event) => {
+                      setReferenceProductId(event.target.value);
+                      setSubmissionId(null);
+                    }}
+                  >
+                    <option value="">No product reference</option>
+                    {products.map((product) => (
+                      <option key={product.id} value={product.id}>
+                        {product.name}
+                      </option>
+                    ))}
+                  </select>
+                  <CatalogState query={catalog} />
+                </div>
+                <div className={styles.field}>
+                  <label htmlFor="reference-photo">
+                    Add a reference picture <em>Optional</em>
+                  </label>
+                  <label className={styles.upload} htmlFor="reference-photo">
+                    <ImagePlus size={22} />
+                    <span>
+                      {photo ? photo.name : "Choose a JPG, PNG, or WebP image"}
+                    </span>
+                    <small>Up to 4 MiB</small>
+                  </label>
+                  <input
+                    id="reference-photo"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={(event) => {
+                      choosePhoto(event.target.files?.[0]);
+                      setSubmissionId(null);
+                    }}
+                    className={styles.fileInput}
+                  />
+                </div>
+                <p className={styles.notice}>
+                  Your request will be sent to our team for review. We will send
+                  a price proposal or a review note to your account.
+                </p>
+                <button
+                  className={styles.primaryButton}
+                  type="submit"
+                  disabled={saving}
+                >
+                  {" "}
+                  {saving ? "Saving…" : "Send my request"}{" "}
+                  <ArrowRight size={18} />
+                </button>
+              </fieldset>
             </form>
           </section>
         ) : selected ? (
@@ -403,7 +386,7 @@ export default function CustomOrderPage() {
             <div className={styles.detailHeading}>
               <div>
                 <p className={styles.eyebrow}>
-                  Request #{selected.id.slice(0, 8).toUpperCase()}
+                  Product ID: {selected.product_code}
                 </p>
                 <h2 id="detail-title" className="loubag-font">
                   {selected.title}
@@ -415,17 +398,21 @@ export default function CustomOrderPage() {
             </div>
             <p className={styles.date}>
               Sent{" "}
-              {new Date(selected.createdAt).toLocaleDateString(undefined, {
+              {new Date(selected.created_at).toLocaleDateString(undefined, {
                 year: "numeric",
                 month: "long",
                 day: "numeric",
               })}
             </p>
-            {selected.photo && (
+            {selected.hasImage && (
               <div className={styles.detailPhoto}>
-                <Photo
-                  photo={selected.photo}
+                <Image
+                  src={`/api/custom-orders/${selected.id}/reference`}
                   alt="Your reference for this custom order"
+                  width={420}
+                  height={280}
+                  unoptimized
+                  className={styles.photo}
                 />
               </div>
             )}
@@ -454,39 +441,23 @@ export default function CustomOrderPage() {
                   <p>None selected</p>
                 )}
               </div>
-              <div>
-                <h3>Contact</h3>
-                <p>
-                  {selected.customerName}
-                  <br />
-                  {selected.contact}
-                </p>
-              </div>
             </div>
             <div className={styles.response}>
               {selected.status === "pending" && (
                 <>
                   <h3>We have your idea ♡</h3>
                   <p>
-                    Your idea is pending review. Use the demo controls below to
-                    preview the next steps.
+                    Your idea is pending review. Our team will review the
+                    details and send you a proposal or a note.
                   </p>
-                  <button
-                    type="button"
-                    className={styles.cancelButton}
-                    disabled={saving}
-                    onClick={cancelRequest}
-                  >
-                    {saving ? "Cancelling…" : "Cancel request"}
-                  </button>
                 </>
               )}
               {selected.status === "quoted" && (
                 <>
                   <h3>Your proposal is ready</h3>
-                  {selected.adminNote && <p>{selected.adminNote}</p>}
+                  {selected.admin_note && <p>{selected.admin_note}</p>}
                   <p className={styles.price}>
-                    Quoted cost: ${selected.quotedPrice?.toLocaleString()}
+                    Quoted cost: ৳{selected.quoted_price?.toLocaleString()}
                   </p>
                   <p>
                     Accept this proposal to add your custom piece to your bag.
@@ -496,10 +467,18 @@ export default function CustomOrderPage() {
                     type="button"
                     className={styles.primaryButton}
                     disabled={saving}
-                    onClick={acceptProposal}
+                    onClick={() => void reviewProposal("accepted")}
                   >
                     {saving ? "Accepting…" : "Accept proposal and add to bag"}{" "}
                     <ArrowRight size={18} />
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.cancelButton}
+                    disabled={saving}
+                    onClick={() => void reviewProposal("declined")}
+                  >
+                    Decline proposal
                   </button>
                 </>
               )}
@@ -507,7 +486,7 @@ export default function CustomOrderPage() {
                 <>
                   <h3>We can&apos;t make this one</h3>
                   <p>
-                    {selected.adminNote ||
+                    {selected.admin_note ||
                       "This request was declined. You can always send us another idea."}
                   </p>
                 </>
@@ -515,12 +494,12 @@ export default function CustomOrderPage() {
               {selected.status === "accepted" && (
                 <>
                   <h3>Proposal accepted!</h3>
-                  {selected.adminNote && <p>{selected.adminNote}</p>}
+                  {selected.admin_note && <p>{selected.admin_note}</p>}
                   <p className={styles.price}>
                     Agreed cost:{" "}
-                    {selected.quotedPrice === null
+                    {selected.quoted_price === null
                       ? "Awaiting quote"
-                      : `$${selected.quotedPrice.toLocaleString()}`}
+                      : `৳${selected.quoted_price.toLocaleString()}`}
                   </p>
                   {bagItems.some(
                     (item) => item.product.customOrderId === selected.id,
@@ -542,85 +521,34 @@ export default function CustomOrderPage() {
                     </button>
                   )}
                   <p className={styles.lockedNote}>
-                    This request can no longer be cancelled.
+                    This request cannot be cancelled here.
                   </p>
                 </>
               )}
-              {selected.status === "cancelled" && (
+              {selected.status === "declined" && (
                 <>
-                  <h3>Request cancelled</h3>
+                  <h3>Proposal declined</h3>
                   <p>
-                    You cancelled this request while it was pending. You can
-                    start a new custom order whenever you like.
+                    You declined this proposal. You can send us another idea.
                   </p>
                 </>
               )}
-            </div>
-            {selected.status !== "accepted" &&
-              selected.status !== "cancelled" && (
-                <details className={styles.mockReview}>
-                  <summary>
-                    Preview admin review <span>Demo only</span>
-                  </summary>
-                  <p>
-                    Try each decision to see what a customer would see. Changes
-                    stay on this device.
-                  </p>
-                  <div className={styles.mockFields}>
-                    <div className={styles.field}>
-                      <label htmlFor="mock-price">
-                        Quoted cost (for proposal)
-                      </label>
-                      <input
-                        id="mock-price"
-                        type="number"
-                        min="0.01"
-                        step="0.01"
-                        value={mockPrice}
-                        onChange={(event) => setMockPrice(event.target.value)}
-                        placeholder="e.g. 45"
-                      />
-                    </div>
-                    <div className={styles.field}>
-                      <label htmlFor="mock-note">Review note (optional)</label>
-                      <input
-                        id="mock-note"
-                        value={mockNote}
-                        onChange={(event) => setMockNote(event.target.value)}
-                        placeholder="A message for the customer"
-                        maxLength={300}
-                      />
-                    </div>
-                  </div>
-                  <div className={styles.mockActions}>
-                    <button
-                      type="button"
-                      disabled={saving}
-                      onClick={() => applyMockDecision("quoted")}
-                    >
-                      Send quote
-                    </button>
-                    <button
-                      type="button"
-                      disabled={saving}
-                      onClick={() => applyMockDecision("rejected")}
-                    >
-                      Reject request
-                    </button>
-                    <button
-                      type="button"
-                      disabled={saving}
-                      onClick={() => applyMockDecision("pending")}
-                    >
-                      Reset to pending
-                    </button>
-                  </div>
-                </details>
+              {selected.status === "ordered" && (
+                <>
+                  <h3>Custom piece ordered</h3>
+                  <p>This request has already been ordered.</p>
+                </>
               )}
+              <RequestContact status={selected.status} />
+            </div>
           </section>
         ) : loading ? (
           <div className={styles.empty} role="status">
             Loading your requests…
+          </div>
+        ) : requests.isError ? (
+          <div className={styles.empty}>
+            Your requests could not be loaded. Please retry.
           </div>
         ) : orders.length === 0 ? (
           <section className={styles.empty} aria-labelledby="empty-title">
@@ -665,13 +593,18 @@ export default function CustomOrderPage() {
                   className={styles.card}
                   onClick={() => {
                     setSelectedId(order.id);
-                    setMockPrice(order.quotedPrice?.toString() ?? "");
-                    setMockNote(order.adminNote);
                   }}
                 >
                   <div className={styles.cardImage}>
-                    {order.photo ? (
-                      <Photo photo={order.photo} alt="" />
+                    {order.hasImage ? (
+                      <Image
+                        src={`/api/custom-orders/${order.id}/reference`}
+                        alt=""
+                        width={100}
+                        height={100}
+                        unoptimized
+                        className={styles.photo}
+                      />
                     ) : (
                       <ImagePlus size={30} strokeWidth={1.2} />
                     )}
@@ -682,10 +615,11 @@ export default function CustomOrderPage() {
                     >
                       {statusLabel(order.status)}
                     </span>
+                    <small>Product ID: {order.product_code}</small>
                     <h3>{order.title}</h3>
                     <p>{order.description}</p>
                     <small>
-                      {new Date(order.createdAt).toLocaleDateString()}
+                      {new Date(order.created_at).toLocaleDateString()}
                     </small>
                   </div>
                   <ArrowRight className={styles.cardArrow} size={20} />

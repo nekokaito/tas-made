@@ -645,7 +645,9 @@ export function CmsForm({
               title={
                 action === "rejected" || action === "not_completed"
                   ? "Reason (required)"
-                  : "Note (optional)"
+                  : section === "custom-orders"
+                    ? "Review note for customer (optional)"
+                    : "Note (optional)"
               }
             >
               <textarea

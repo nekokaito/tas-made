@@ -340,11 +340,17 @@
   background: #f5e9d9;
   color: #885f31;
 }
-.accepted {
+.quoted {
+  background: #eee3f1;
+  color: #784960;
+}
+.accepted,
+.ordered {
   background: #e3f1e5;
   color: #346c46;
 }
-.rejected {
+.rejected,
+.declined {
   background: #f8e3e8;
   color: #98435a;
 }

@@ -36,6 +36,7 @@ function token(id) {
         role: "authenticated",
         iss: `${supabaseUrl}/auth/v1`,
         iat: Math.floor(Date.now() / 1000),
+        amr: [{ method: "password", timestamp: Math.floor(Date.now() / 1000) }],
         exp: Math.floor(Date.now() / 1000) + 3600,
       }),
     ).toString("base64url"),
@@ -95,6 +96,22 @@ const stub = createServer(async (req, res) => {
               phone: null,
               image_url: null,
               image_public_id: null,
+              created_at: new Date().toISOString(),
+            },
+          ]
+        : [],
+    );
+  }
+  if (url.pathname === "/rest/v1/users") {
+    return json(
+      id === customerId
+        ? [
+            {
+              id: customerId,
+              name: "Local test customer",
+              email: "customer@example.invalid",
+              phone: "01700000000",
+              image_url: null,
               created_at: new Date().toISOString(),
             },
           ]
@@ -162,6 +179,27 @@ async function request(path, method = "GET", body, extra = {}) {
     },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+  const updatedCookies = new Map(
+    cookie
+      .split("; ")
+      .filter(Boolean)
+      .map((value) => {
+        const index = value.indexOf("=");
+        return [value.slice(0, index), value.slice(index + 1)];
+      }),
+  );
+  for (const value of response.headers.getSetCookie()) {
+    const entry = value.split(";")[0];
+    const index = entry.indexOf("=");
+    const name = entry.slice(0, index),
+      contents = entry.slice(index + 1);
+    if (!contents || /max-age=0(?:;|$)/i.test(value))
+      updatedCookies.delete(name);
+    else updatedCookies.set(name, contents);
+  }
+  cookie = [...updatedCookies]
+    .map(([name, value]) => `${name}=${value}`)
+    .join("; ");
   return response;
 }
 try {
@@ -258,16 +296,25 @@ try {
     ).status,
     403,
   );
-  let result = await request("/api/cms/session", "POST", {
+  let result = await request("/api/auth/session", "POST", {
+    email: "customer@example.invalid",
+    password: "local-integration-test",
+  });
+  assert.equal(result.status, 200);
+  const customerCookie = cookie;
+  assert.equal((await request("/api/auth/session")).status, 200);
+  assert.equal((await request("/api/cms/session")).status, 401);
+  result = await request("/api/cms/session", "POST", {
     email: "admin@example.invalid",
     password: "local-integration-test",
   });
   assert.equal(result.status, 200);
-  cookie = result.headers
-    .getSetCookie()
-    .map((value) => value.split(";")[0])
-    .join("; ");
   assert.ok(cookie);
+  assert.ok(
+    cookie.includes(customerCookie),
+    "Admin login preserves customer cookies",
+  );
+  assert.equal((await request("/api/auth/session")).status, 200);
   assert.equal((await request("/api/cms/session")).status, 200);
   for (const section of [
     "dashboard",
@@ -310,8 +357,28 @@ try {
   );
   result = await request("/api/cms/session", "DELETE");
   assert.equal(result.status, 200);
-  cookie = "";
   assert.equal((await request("/api/cms/products")).status, 401);
+  assert.equal(
+    (await request("/api/auth/session")).status,
+    200,
+    "CMS logout preserves customer login",
+  );
+  assert.equal(
+    (
+      await request("/api/cms/session", "POST", {
+        email: "admin@example.invalid",
+        password: "local-integration-test",
+      })
+    ).status,
+    200,
+  );
+  assert.equal((await request("/api/auth/session", "DELETE")).status, 200);
+  assert.equal((await request("/api/auth/session")).status, 401);
+  assert.equal(
+    (await request("/api/cms/session")).status,
+    200,
+    "Customer logout preserves CMS login",
+  );
   console.log(
     "CMS HTTP integration passed: guest/customer denial, CSRF, login/logout, 11 admin pages, no-store responses, validation. Local stub only.",
   );

@@ -1,19 +1,15 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { AuthError } from "./http";
-import { requireSession } from "./session";
+import { requireSession, checkSessionServiceError } from "./session";
 
 export async function requireCustomer(
   supabase?: Awaited<ReturnType<typeof createClient>>,
 ) {
   const client = supabase ?? (await createClient());
   const { data, error } = await client.auth.getUser();
+  checkSessionServiceError(error);
   if (error || !data.user) {
-    if (error && (error.status === 0 || (error.status ?? 0) >= 500))
-      throw new AuthError(
-        503,
-        "Authentication is unavailable. Please try again.",
-      );
     throw new AuthError(401, "Sign in to your customer account.");
   }
   const expiresAt = await requireSession(client, data.user.id);

@@ -30,6 +30,7 @@ import {
   AlertDialogCancel,
 } from "@/components/ui/alert-dialog";
 import { CmsForm } from "./forms";
+import { CustomerThumbnail } from "./customer-thumbnail";
 import {
   ApiError,
   cmsApi,
@@ -55,8 +56,14 @@ const columns: Record<string, string[]> = {
     "is_active",
   ],
   categories: ["name", "slug"],
-  users: ["name", "email", "phone", "is_blocked", "created_at"],
-  "custom-orders": ["title", "status", "quoted_price", "created_at"],
+  users: ["image_url", "name", "email", "phone", "is_blocked", "created_at"],
+  "custom-orders": [
+    "product_code",
+    "title",
+    "status",
+    "quoted_price",
+    "created_at",
+  ],
   orders: [
     "order_number",
     "customer_name",
@@ -163,18 +170,22 @@ function Details({
 }) {
   return (
     <div className="mt-5 space-y-5">
-      {typeof row.image_url === "string" && (
-        <Image
-          src={row.image_url.replace(
-            "/image/upload/",
-            "/image/upload/f_auto,q_auto,w_600/",
-          )}
-          alt={String(row.name || "Product")}
-          width={400}
-          height={240}
-          unoptimized
-          className="h-48 w-full rounded-lg object-contain"
-        />
+      {section === "users" ? (
+        <CustomerThumbnail imageUrl={row.image_url} />
+      ) : (
+        typeof row.image_url === "string" && (
+          <Image
+            src={row.image_url.replace(
+              "/image/upload/",
+              "/image/upload/f_auto,q_auto,w_600/",
+            )}
+            alt={String(row.name || "Product")}
+            width={400}
+            height={240}
+            unoptimized
+            className="h-48 w-full rounded-lg object-contain"
+          />
+        )
       )}
       {section === "custom-orders" && row.reference_image_public_id && (
         <Image
@@ -191,7 +202,9 @@ function Details({
           .filter((key) => row[key] !== null && row[key] !== undefined)
           .map((key) => (
             <div key={key} className="grid gap-1 sm:grid-cols-[150px_1fr]">
-              <dt className="text-muted-foreground">{label(key)}</dt>
+              <dt className="text-muted-foreground">
+                {key === "product_code" ? "Product ID" : label(key)}
+              </dt>
               <dd className="min-w-0 whitespace-pre-wrap break-words">
                 {display(row[key], key)}
               </dd>
@@ -390,7 +403,7 @@ export function CmsModule({ section }: { section: string }) {
     q,
     status,
     sort,
-    page: String(page),
+    ...(section !== "custom-orders" && { page: String(page) }),
     category,
     paymentStatus,
     ...(from && { from }),
@@ -528,7 +541,7 @@ export function CmsModule({ section }: { section: string }) {
           ) : (
             <>
               <Pencil aria-hidden="true" className="size-4" />
-              Edit
+              {section === "custom-orders" ? "Review" : "Edit"}
             </>
           )}
         </Button>
@@ -852,7 +865,7 @@ export function CmsModule({ section }: { section: string }) {
                           className="whitespace-nowrap px-5 py-4 font-medium"
                           scope="col"
                         >
-                          {section === "products" && key === "product_code"
+                          {key === "product_code"
                             ? "Product ID"
                             : key === "image_url"
                               ? "Image"
@@ -872,7 +885,10 @@ export function CmsModule({ section }: { section: string }) {
                             key={key}
                             className={`max-w-72 px-5 py-4 ${key === "status" ? "whitespace-nowrap" : "break-words"}`}
                           >
-                            {section === "products" && key === "image_url" ? (
+                            {section === "users" && key === "image_url" ? (
+                              <CustomerThumbnail imageUrl={record.image_url} />
+                            ) : section === "products" &&
+                              key === "image_url" ? (
                               typeof record.image_url === "string" &&
                               record.image_url ? (
                                 <Image
@@ -888,8 +904,7 @@ export function CmsModule({ section }: { section: string }) {
                                   No image
                                 </span>
                               )
-                            ) : section === "products" &&
-                              key === "product_code" ? (
+                            ) : key === "product_code" ? (
                               <span className="block max-w-40 break-all font-mono text-xs text-muted-foreground">
                                 {display(record.product_code, key)}
                               </span>
@@ -918,30 +933,32 @@ export function CmsModule({ section }: { section: string }) {
                   </p>
                 </div>
               )}
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t p-4 text-xs text-muted-foreground">
-                <span>
-                  {list.data.total.toLocaleString()} records · page {page} of{" "}
-                  {Math.max(1, Math.ceil(list.data.total / 20))}
-                </span>
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    className="h-9 px-3"
-                    variant="outline"
-                    disabled={page === 1 || list.isFetching}
-                    onClick={() => setPage(page - 1)}
-                  >
-                    Previous
-                  </Button>
-                  <Button
-                    className="h-9 px-3"
-                    variant="outline"
-                    disabled={page * 20 >= list.data.total || list.isFetching}
-                    onClick={() => setPage(page + 1)}
-                  >
-                    Next
-                  </Button>
+              {section !== "custom-orders" && (
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t p-4 text-xs text-muted-foreground">
+                  <span>
+                    {list.data.total.toLocaleString()} records · page {page} of{" "}
+                    {Math.max(1, Math.ceil(list.data.total / 20))}
+                  </span>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      className="h-9 px-3"
+                      variant="outline"
+                      disabled={page === 1 || list.isFetching}
+                      onClick={() => setPage(page - 1)}
+                    >
+                      Previous
+                    </Button>
+                    <Button
+                      className="h-9 px-3"
+                      variant="outline"
+                      disabled={page * 20 >= list.data.total || list.isFetching}
+                      onClick={() => setPage(page + 1)}
+                    >
+                      Next
+                    </Button>
+                  </div>
                 </div>
-              </div>
+              )}
             </>
           )}
         </section>

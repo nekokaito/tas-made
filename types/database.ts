@@ -128,6 +128,7 @@ export type Database = {
           reviewed_at: string | null;
           accepted_at: string | null;
           updated_at: string;
+          product_code: string;
         };
         Insert: {
           id?: string;
@@ -145,6 +146,7 @@ export type Database = {
           reviewed_at?: string | null;
           accepted_at?: string | null;
           updated_at?: string;
+          product_code?: string;
         };
         Update: Partial<
           Database["public"]["Tables"]["custom_orders"]["Insert"]
@@ -644,11 +646,25 @@ export type Database = {
         };
         Returns: undefined;
       };
+      customer_review_quote: {
+        Args: { p_id: string | null; p_status: string | null };
+        Returns: string;
+      };
       customer_save_photo: {
         Args: {
           p_image_url: string | null;
           p_public_id: string | null;
           p_expected: string | null;
+        };
+        Returns: string;
+      };
+      customer_submit_request: {
+        Args: {
+          p_id: string | null;
+          p_title: string | null;
+          p_description: string | null;
+          p_reference_product_id: string | null;
+          p_image_public_id: string | null;
         };
         Returns: string;
       };

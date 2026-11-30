@@ -1,14 +1,17 @@
 import type { QueryClient } from "@tanstack/react-query";
+import type { SessionScope } from "./session-scope";
 
-export function resetSessionCache(cache: QueryClient) {
+export function resetSessionCache(
+  cache: QueryClient,
+  scope: SessionScope = "customer",
+) {
   const privateQuery = (query: { queryKey: readonly unknown[] }) =>
-    ["customer", "cms"].includes(String(query.queryKey[0]));
+    query.queryKey[0] === scope;
   // Cancellation synchronously aborts in-flight queries before cache removal.
   void cache.cancelQueries({ predicate: privateQuery });
   cache.removeQueries({
     predicate: (query) =>
       privateQuery(query) && query.queryKey[1] !== "session",
   });
-  void cache.resetQueries({ queryKey: ["customer", "session"] });
-  void cache.resetQueries({ queryKey: ["cms", "session"] });
+  void cache.resetQueries({ queryKey: [scope, "session"] });
 }

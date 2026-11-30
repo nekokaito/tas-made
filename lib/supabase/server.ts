@@ -4,14 +4,17 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { getSupabaseConfig } from "./config";
 import type { Database } from "@/types/database";
-import { SESSION_MAX_AGE_SECONDS } from "@/lib/auth/session-policy";
+import {
+  sessionCookieOptions,
+  type SessionScope,
+} from "@/lib/auth/session-scope";
 
-export async function createClient() {
+export async function createClient(scope: SessionScope = "customer") {
   const cookieStore = await cookies();
   const { url, publishableKey } = getSupabaseConfig();
 
   return createServerClient<Database>(url, publishableKey, {
-    cookieOptions: { maxAge: SESSION_MAX_AGE_SECONDS },
+    cookieOptions: sessionCookieOptions(url, scope),
     cookies: {
       getAll() {
         return cookieStore.getAll();

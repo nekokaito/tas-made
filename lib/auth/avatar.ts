@@ -1,4 +1,8 @@
-export function customerPhotoUrl(imageUrl: string, size: 64 | 192): string {
+export function customerPhotoUrl(
+  imageUrl: string,
+  size: 64 | 192,
+  quality: "auto:eco" | 20 = "auto:eco",
+): string {
   try {
     const url = new URL(imageUrl);
     if (
@@ -8,7 +12,7 @@ export function customerPhotoUrl(imageUrl: string, size: 64 | 192): string {
     ) {
       url.pathname = url.pathname.replace(
         "/image/upload/",
-        `/image/upload/c_fill,g_auto,w_${size},h_${size}/q_auto:eco/f_auto/`,
+        `/image/upload/c_fill,g_auto,w_${size},h_${size}/q_${quality}/f_auto/`,
       );
       return url.toString();
     }

@@ -84,6 +84,17 @@ test("cleanup deletes only unreferenced server-generated product assets", async 
   await cleanupProductImage(database(), publicId);
   expect(destroyed).toEqual([publicId]);
 });
+
+test("private reference uploads retain authenticated delivery while product images stay public", async () => {
+  const { uploadImage } = await import("../lib/media.ts");
+  const image = new File([new Uint8Array([255, 216, 255, 0])], "image.jpg");
+  await uploadImage(image, "tasmade/custom-orders/customer/request", {
+    type: "authenticated",
+  });
+  expect(uploadOptions.type).toBe("authenticated");
+  await uploadProductImage(image);
+  expect(uploadOptions.type).toBe("upload");
+});
 test("uncertain database state preserves images and cleanup failures have retry references", async () => {
   await cleanupProductImage(
     database(null, { code: "LOCAL_TEST_ERROR" }),

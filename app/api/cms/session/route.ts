@@ -18,7 +18,7 @@ export async function POST(request: Request) {
     if (!sameOrigin(request))
       throw new CmsError(403, "Invalid request origin.");
     const input = loginInput.parse(await readJson(request));
-    const supabase = await createClient();
+    const supabase = await createClient("cms");
     const { error } = await supabase.auth.signInWithPassword(input);
     if (
       error &&
@@ -51,7 +51,7 @@ export async function DELETE(request: Request) {
   return endpoint(async () => {
     if (!sameOrigin(request))
       throw new CmsError(403, "Invalid request origin.");
-    const supabase = await createClient();
+    const supabase = await createClient("cms");
     const { error } = await supabase.auth.signOut({ scope: "local" });
     if (error) throw new CmsError(503, "Could not sign out. Please retry.");
     return { authenticated: false };
