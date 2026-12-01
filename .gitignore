@@ -21,6 +21,7 @@
 /build
 
 # misc
+/AGENTS.md
 /data/
 .DS_Store
 *.pem
