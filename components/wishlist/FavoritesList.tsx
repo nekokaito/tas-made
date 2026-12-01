@@ -37,7 +37,7 @@ export default function FavoritesList() {
         </div>
 
         {wishlist.isPending ? (
-          <SiteLoader label="Finding the little things you love…" />
+          <SiteLoader inline label="Finding the little things you love…" />
         ) : wishlist.error ? (
           <div role="alert">
             <p>{wishlist.error.message}</p>

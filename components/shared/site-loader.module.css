@@ -45,6 +45,20 @@
   white-space: nowrap;
   color: #95778c;
 }
+.inline {
+  position: static;
+  min-height: 14rem;
+  padding: 1rem;
+  background: transparent;
+}
+.inline .mark {
+  animation: reveal 0s 180ms backwards;
+}
+@keyframes reveal {
+  from {
+    visibility: hidden;
+  }
+}
 .compact {
   position: static;
   display: flex;

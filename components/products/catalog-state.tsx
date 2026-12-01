@@ -14,8 +14,8 @@ export default function CatalogState({
   children?: ReactNode;
 }) {
   if (query.isPending)
-    return <SiteLoader label="Gathering your handmade favorites…" />;
-  if (query.isError)
+    return <SiteLoader inline label="Gathering your handmade favorites…" />;
+  if (query.isError && !query.data)
     return (
       <div role="alert" className="p-6 text-center">
         <p>We couldn&apos;t load products. Please try again.</p>
@@ -29,7 +29,7 @@ export default function CatalogState({
         </button>
       </div>
     );
-  if (emptyMessage && query.data.products.length === 0)
+  if (emptyMessage && query.data?.products.length === 0)
     return (
       <p role="status" className="p-6 text-center text-muted-foreground">
         {emptyMessage}

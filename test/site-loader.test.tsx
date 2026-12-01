@@ -52,7 +52,7 @@ test("catalog waits use the loader while errors, empty results and ready content
   const pending = render(catalogState({ isPending: true }));
   assert.match(pending, /Gathering your handmade favorites…/);
   assert.doesNotMatch(pending, /Products ready|No products yet/);
-  const failed = render(catalogState({ isError: true }));
+  const failed = render(catalogState({ isError: true, data: undefined }));
   assert.match(failed, /role="alert"/);
   assert.match(failed, /Try again/);
   assert.doesNotMatch(failed, /One stitch at a time/);
@@ -62,4 +62,19 @@ test("catalog waits use the loader while errors, empty results and ready content
   );
   assert.match(ready, /Products ready/);
   assert.doesNotMatch(ready, /One stitch at a time/);
+});
+
+test("a background catalog failure keeps the displayed products", () => {
+  const markup = renderToStaticMarkup(
+    <CatalogState
+      query={catalogState({
+        isError: true,
+        data: { products: [{ id: "product" }] },
+      })}
+    >
+      <h2>Products ready</h2>
+    </CatalogState>,
+  );
+  assert.match(markup, /Products ready/);
+  assert.doesNotMatch(markup, /role="alert"|role="status"/);
 });

@@ -3,16 +3,18 @@ import styles from "./site-loader.module.css";
 export default function SiteLoader({
   label = "Loading…",
   compact = false,
+  inline = false,
 }: {
   label?: string;
   compact?: boolean;
+  inline?: boolean;
 }) {
   return (
     <div
       role="status"
       aria-live="polite"
       aria-atomic="true"
-      className={`${styles.loader} ${compact ? styles.compact : ""}`}
+      className={`${styles.loader} ${compact ? styles.compact : inline ? styles.inline : ""}`}
     >
       <span className="sr-only">{label}</span>
       <div className={styles.mark} aria-hidden="true">

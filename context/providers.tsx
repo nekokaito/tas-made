@@ -25,11 +25,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <QueryClientProvider client={queryClient}>
       <SessionManager />
       {!hideNavPaths && <Header />}
-      {pathname === "/" ? (
-        children
-      ) : (
-        <div className="site-content">{children}</div>
-      )}
+      <div className={pathname === "/" ? "contents" : "site-content"}>
+        {children}
+      </div>
       <StorefrontExtras />
     </QueryClientProvider>
   );

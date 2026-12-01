@@ -136,7 +136,7 @@ function CustomOrderContent() {
           }}
         />
       ) : loading ? (
-        <SiteLoader label="Gathering your custom requests…" />
+        <SiteLoader inline label="Gathering your custom requests…" />
       ) : requests.isError ? (
         <div className={styles.empty}>
           Your requests could not be loaded. Please retry.

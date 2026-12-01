@@ -70,6 +70,7 @@ export default function HomeFooter() {
               <Link href="/products">Shop all</Link>
               <Link href="/#story">Our story</Link>
               <Link href="/#reviews">Kind words</Link>
+              <Link href="/terms-and-policy">Terms and Policy</Link>
             </nav>
             <div className={styles.socials} aria-label="Connect with us">
               <a
