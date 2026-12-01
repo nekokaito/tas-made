@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { Heart, ShoppingBag } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import { useCartStore } from "@/lib/cart-store";
-import { useFavorites } from "@/lib/use-favorites";
+import { useFavorites } from "@/hooks/useFavorites";
 import { useFavoriteArrivals } from "@/lib/favorite-arrival-store";
 import type { Product } from "@/types/product";
 

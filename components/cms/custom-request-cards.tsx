@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { ReferencePhoto } from "@/components/share/reference-photo";
-import { display, type CmsRow } from "./client";
+import { ReferencePhoto } from "@/components/shared/reference-photo";
+import { display, type CmsRow } from "@/lib/cms/client";
 import { RequestCustomer } from "./request-customer";
 import { CustomRequestStatus } from "./custom-request-status";
 

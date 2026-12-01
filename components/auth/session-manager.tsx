@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@/lib/supabase/client";
-import { customerSessionOptions } from "@/lib/auth/use-customer-session";
+import { customerSessionOptions } from "@/hooks/useCustomerSession";
 import { sessionChangeEvent, useSessionStore } from "@/lib/auth/session-store";
 import { resetSessionCache } from "@/lib/auth/session-cache";
 import { sessionScope } from "@/lib/auth/session-scope";

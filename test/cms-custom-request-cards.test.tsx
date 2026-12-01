@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 import { CustomRequestCards } from "../components/cms/custom-request-cards";
-import type { CmsRow } from "../components/cms/client";
+import type { CmsRow } from "@/lib/cms/client";
 import { CustomRequestStatus } from "../components/cms/custom-request-status";
 import { RequestProduct } from "../components/cms/request-product";
 

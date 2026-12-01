@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
-import BagTrigger from "../components/share/bag-trigger";
+import BagTrigger from "../components/shared/bag-trigger";
 import { useBagDrawer } from "../lib/bag-drawer-store";
 import { syncDialogCursor } from "../lib/dialog-cursor";
 import {

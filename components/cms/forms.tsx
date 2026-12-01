@@ -11,13 +11,13 @@ import {
   PRODUCT_NAME_MAX_LENGTH,
   PRODUCT_DESCRIPTION_MAX_LENGTH,
 } from "@/lib/cms/schemas";
-import { cmsApi, type CmsList, type CmsRow } from "./client";
+import { cmsApi, type CmsList, type CmsRow } from "@/lib/cms/client";
 import { readProductDraft, type ProductDraft } from "@/lib/cms/product-draft";
 import { commitProductTags } from "@/lib/cms/product-tags";
 import { ProductTags } from "./product-tags";
 import { productImageError } from "@/lib/cms/product-image";
 import { ProductImageCrop } from "./product-image-crop";
-import SiteLoader from "@/components/share/site-loader";
+import SiteLoader from "@/components/shared/site-loader";
 
 const control =
   "min-h-10 w-full rounded-lg border bg-white px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";

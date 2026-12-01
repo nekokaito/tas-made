@@ -1,15 +1,5 @@
-"use client";
-
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
-import { useBagDrawer } from "@/lib/bag-drawer-store";
+import OpenBag from "@/components/bag/OpenBag";
 
 export default function BagPage() {
-  const router = useRouter();
-  const open = useBagDrawer((state) => state.open);
-  useEffect(() => {
-    open();
-    router.replace("/products");
-  }, [open, router]);
-  return null;
+  return <OpenBag />;
 }

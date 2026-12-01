@@ -10,7 +10,7 @@ import {
 mock.module("next/navigation", () => ({
   useRouter: () => ({ push: () => {} }),
 }));
-const { useFavorites } = await import("../lib/use-favorites");
+const { useFavorites } = await import("@/hooks/useFavorites");
 
 function FavoriteCount() {
   const favorites = useFavorites();

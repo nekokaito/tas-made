@@ -4,7 +4,7 @@ import Image from "next/image";
 import { User } from "lucide-react";
 import { useState } from "react";
 import { customerPhotoUrl } from "@/lib/auth/avatar";
-import { useCustomerSession } from "@/lib/auth/use-customer-session";
+import { useCustomerSession } from "@/hooks/useCustomerSession";
 
 export default function CustomerAvatar() {
   const [failedImage, setFailedImage] = useState<string | null>(null);

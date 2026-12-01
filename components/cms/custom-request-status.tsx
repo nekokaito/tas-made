@@ -1,5 +1,5 @@
 import type { Json } from "@/types/database";
-import { display } from "./client";
+import { display } from "@/lib/cms/client";
 
 export function CustomRequestStatus({ status }: { status: Json | undefined }) {
   const color =

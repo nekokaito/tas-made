@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { authRequest } from "@/lib/auth/client";
-import { useCustomerSession } from "@/lib/auth/use-customer-session";
+import { useCustomerSession } from "@/hooks/useCustomerSession";
 import {
   favoriteDisplayCount,
   useFavoriteArrivals,

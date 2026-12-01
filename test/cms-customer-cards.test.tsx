@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 import { CustomerCards } from "../components/cms/customer-cards";
-import { display, type CmsRow } from "../components/cms/client";
+import { display, type CmsRow } from "@/lib/cms/client";
 
 const customer: CmsRow = {
   id: "customer-1",

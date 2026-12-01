@@ -28,7 +28,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { cmsApi, labels } from "./client";
+import { cmsApi, labels } from "@/lib/cms/client";
 
 const routeIcons: Record<string, LucideIcon> = {
   dashboard: LayoutDashboard,

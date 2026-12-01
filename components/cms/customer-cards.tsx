@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { display, type CmsRow } from "./client";
+import { display, type CmsRow } from "@/lib/cms/client";
 import { CustomerThumbnail } from "./customer-thumbnail";
 
 export function CustomerCards({

@@ -1,3 +1,4 @@
+import type { Product } from "@/types/product";
 import type { Database } from "@/types/database";
 
 export type CustomOrder = Pick<
@@ -35,4 +36,34 @@ export async function customRequestApi<T>(
       data.error || "Your request could not be saved. Please retry.",
     );
   return data as T;
+}
+
+export function statusLabel(status: CustomOrder["status"]) {
+  const labels = {
+    pending: "Pending review",
+    quoted: "Quote ready",
+    accepted: "Proposal accepted",
+    rejected: "Rejected",
+    declined: "Proposal declined",
+    ordered: "Ordered",
+  };
+  return labels[status];
+}
+
+export function productFromCustomOrder(
+  order: CustomOrder,
+  products: Product[],
+): Product {
+  const reference = products.find(
+    (product) => product.id === order.reference_product_id,
+  );
+  return {
+    id: `custom:${order.id}`,
+    customOrderId: order.id,
+    productCode: order.product_code,
+    name: order.title,
+    price: order.quoted_price ?? 0,
+    image: reference?.image ?? "/tas-logo.png",
+    description: order.description,
+  };
 }

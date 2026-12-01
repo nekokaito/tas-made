@@ -1,4 +1,4 @@
-import SiteLoader from "@/components/share/site-loader";
+import SiteLoader from "@/components/shared/site-loader";
 
 export default function CmsLoading() {
   return <SiteLoader label="Getting your store ready…" />;

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ReferencePhoto } from "../components/share/reference-photo";
+import { ReferencePhoto } from "../components/shared/reference-photo";
 import { ReferenceImageViewer } from "../components/cms/reference-image-viewer";
 
 test("reference previews use separate full-size access without preloading originals", () => {

@@ -30,25 +30,25 @@ Admins and customers are separate application account types, with separate profi
 
 Adapt these to the repository's existing routing conventions. If the CMS is a separate Next.js application, equivalent routes without `/admin` are acceptable.
 
-| Route | Purpose |
-| --- | --- |
-| `/admin/login` | Admin authentication |
-| `/admin` | Dashboard overview |
-| `/admin/products` | Product list, search and filters |
-| `/admin/products/new` | Create product |
-| `/admin/products/[id]/edit` | Edit product |
-| `/admin/categories` | Category management |
-| `/admin/orders` | Order list |
-| `/admin/orders/[id]` | Order details and status updates |
-| `/admin/custom-orders` | Custom request queue |
-| `/admin/custom-orders/[id]` | Review, quote or reject request |
-| `/admin/payments` | Manual payment verification |
-| `/admin/payment-methods` | Receiving account management |
-| `/admin/users` | Registered customer list |
-| `/admin/users/[id]` | Customer details, block/unblock |
-| `/admin/analytics` | Visitor analytics |
-| `/admin/profile` | Admin profile |
-| `/admin/assets` | Future feature; do not build unless requested |
+| Route                       | Purpose                                       |
+| --------------------------- | --------------------------------------------- |
+| `/admin/login`              | Admin authentication                          |
+| `/admin`                    | Dashboard overview                            |
+| `/admin/products`           | Product list, search and filters              |
+| `/admin/products/new`       | Create product                                |
+| `/admin/products/[id]/edit` | Edit product                                  |
+| `/admin/categories`         | Category management                           |
+| `/admin/orders`             | Order list                                    |
+| `/admin/orders/[id]`        | Order details and status updates              |
+| `/admin/custom-orders`      | Custom request queue                          |
+| `/admin/custom-orders/[id]` | Review, quote or reject request               |
+| `/admin/payments`           | Manual payment verification                   |
+| `/admin/payment-methods`    | Receiving account management                  |
+| `/admin/users`              | Registered customer list                      |
+| `/admin/users/[id]`         | Customer details, block/unblock               |
+| `/admin/analytics`          | Visitor analytics                             |
+| `/admin/profile`            | Admin profile                                 |
+| `/admin/assets`             | Future feature; do not build unless requested |
 
 Suggested organization: `app/admin`, `app/api`, `lib/supabase`, `lib/cloudinary.ts`, `lib/auth`, `hooks`, `types`, `components`, `supabase/migrations`. Adapt rather than reorganizing the entire repository.
 
@@ -79,24 +79,24 @@ Use `.env.local` locally and configure secrets in the deployment environment. Co
 
 Use UUID primary keys, TIMESTAMPTZ timestamps, NUMERIC(10,2) for BDT money, and TEXT for phone numbers and transaction IDs. Generate TypeScript types from the actual schema. The following is the agreed logical model; physical nullability, constraints and migration order must be implemented explicitly.
 
-| Table | Columns / keys |
-| --- | --- |
-| `auth.users` | Supabase-managed identity and credentials; never store passwords in application tables |
-| `users` | `id` PK/FK auth.users, `name`, `email` unique, `phone`, `image_url`, `image_public_id`, `is_blocked`, `block_reason`, `blocked_by` FK admins, `blocked_at`, `created_at`, `updated_at` |
-| `admins` | `id` PK/FK auth.users, `name`, `email` unique, `phone`, `image_url`, `image_public_id`, `created_at` |
-| `categories` | `id` PK, `name` unique, `slug` unique, `created_at` |
-| `products` | `id` PK, `category_id` FK categories, `created_by` FK admins, `name`, `slug` unique, `image_url`, `image_public_id`, `description`, `tags` TEXT[], `bestseller`, `stock`, `price`, `is_active`, `created_at`, `updated_at` |
-| `favorites` | `user_id` FK users, `product_id` FK products, composite PK, `created_at` |
-| `carts` | `id` PK, `user_id` unique FK users, `updated_at` |
-| `cart_items` | `id` PK, `cart_id` FK carts, nullable `product_id` FK products or `custom_order_id` FK custom_orders, `quantity`, `created_at` |
-| `custom_orders` | `id` PK, `user_id` FK users, nullable `admin_id` FK admins, nullable `reference_product_id` FK products, `title`, `description`, optional `reference_image_url`, `reference_image_public_id`, nullable `quoted_price`, `status`, `admin_note`, `created_at`, `reviewed_at`, `accepted_at`, `updated_at` |
-| `orders` | `id` PK, `user_id` FK users, nullable `admin_id` FK admins, `order_number` unique, `customer_name`, `customer_phone`, `delivery_address`, `subtotal`, `delivery_charge`, `total_amount`, `status`, `status_reason`, `created_at`, `updated_at` |
-| `order_items` | `id` PK, `order_id` FK orders, nullable `product_id` FK products or `custom_order_id` FK custom_orders, `item_name`, `quantity`, `unit_price` |
-| `payment_methods` | `id` PK, `created_by` FK admins, `provider`, `account_name`, `account_number`, `account_type`, `is_active`, `created_at` |
-| `payments` | `id` PK, `order_id` FK orders, `payment_method_id` FK payment_methods, nullable `verified_by` FK admins, `receiver_number`, `sender_number`, `transaction_id`, `amount`, `status`, `rejection_reason`, `created_at`, `verified_at` |
-| `notifications` | `id` PK, `user_id` FK users, nullable `order_id`, `custom_order_id`, `payment_id` FKs, `title`, `message`, `is_read`, `created_at` |
-| `visitors` | `id` PK, nullable `user_id` FK users, `session_id`, `page_path`, `visited_at` |
-| `website_assets` | Future: `id` PK, `updated_by` FK admins, `asset_key` unique, `asset_url`, `public_id`, `updated_at` |
+| Table             | Columns / keys                                                                                                                                                                                                                                                                                          |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `auth.users`      | Supabase-managed identity and credentials; never store passwords in application tables                                                                                                                                                                                                                  |
+| `users`           | `id` PK/FK auth.users, `name`, `email` unique, `phone`, `image_url`, `image_public_id`, `is_blocked`, `block_reason`, `blocked_by` FK admins, `blocked_at`, `created_at`, `updated_at`                                                                                                                  |
+| `admins`          | `id` PK/FK auth.users, `name`, `email` unique, `phone`, `image_url`, `image_public_id`, `created_at`                                                                                                                                                                                                    |
+| `categories`      | `id` PK, `name` unique, `slug` unique, `created_at`                                                                                                                                                                                                                                                     |
+| `products`        | `id` PK, `category_id` FK categories, `created_by` FK admins, `name`, `slug` unique, `image_url`, `image_public_id`, `description`, `tags` TEXT[], `bestseller`, `stock`, `price`, `is_active`, `created_at`, `updated_at`                                                                              |
+| `favorites`       | `user_id` FK users, `product_id` FK products, composite PK, `created_at`                                                                                                                                                                                                                                |
+| `carts`           | `id` PK, `user_id` unique FK users, `updated_at`                                                                                                                                                                                                                                                        |
+| `cart_items`      | `id` PK, `cart_id` FK carts, nullable `product_id` FK products or `custom_order_id` FK custom_orders, `quantity`, `created_at`                                                                                                                                                                          |
+| `custom_orders`   | `id` PK, `user_id` FK users, nullable `admin_id` FK admins, nullable `reference_product_id` FK products, `title`, `description`, optional `reference_image_url`, `reference_image_public_id`, nullable `quoted_price`, `status`, `admin_note`, `created_at`, `reviewed_at`, `accepted_at`, `updated_at` |
+| `orders`          | `id` PK, `user_id` FK users, nullable `admin_id` FK admins, `order_number` unique, `customer_name`, `customer_phone`, `delivery_address`, `subtotal`, `delivery_charge`, `total_amount`, `status`, `status_reason`, `created_at`, `updated_at`                                                          |
+| `order_items`     | `id` PK, `order_id` FK orders, nullable `product_id` FK products or `custom_order_id` FK custom_orders, `item_name`, `quantity`, `unit_price`                                                                                                                                                           |
+| `payment_methods` | `id` PK, `created_by` FK admins, `provider`, `account_name`, `account_number`, `account_type`, `is_active`, `created_at`                                                                                                                                                                                |
+| `payments`        | `id` PK, `order_id` FK orders, `payment_method_id` FK payment_methods, nullable `verified_by` FK admins, `receiver_number`, `sender_number`, `transaction_id`, `amount`, `status`, `rejection_reason`, `created_at`, `verified_at`                                                                      |
+| `notifications`   | `id` PK, `user_id` FK users, nullable `order_id`, `custom_order_id`, `payment_id` FKs, `title`, `message`, `is_read`, `created_at`                                                                                                                                                                      |
+| `visitors`        | `id` PK, nullable `user_id` FK users, `session_id`, `page_path`, `visited_at`                                                                                                                                                                                                                           |
+| `website_assets`  | Future: `id` PK, `updated_by` FK admins, `asset_key` unique, `asset_url`, `public_id`, `updated_at`                                                                                                                                                                                                     |
 
 14 active application tables plus one future table. No separate product_images table: exactly one image per product. No saved addresses: delivery details are captured during checkout. Guests only browse. Each custom request represents one quoted cart/order item.
 
@@ -236,3 +236,162 @@ Do not declare a feature complete until its permissions, validation and failure 
 ## 13. Open decisions / assumptions
 
 The confirmed design uses manual bKash/Nagad payments, checkout-time delivery addresses, one product image, guest browse-only access and single custom-request quantity. Additional v1 design assumptions are full prepayment, rejected-payment retries, separately stored delivery charges, archived historical products, and future asset management. Exact delivery fee rules, payment account details, refund procedure, stock reservation expiry/release policy and exceptional order reopening remain unspecified. Do not hardcode or invent them. The current repository and deployed schema have not been inspected for this document.
+
+## 14. Core Principle
+
+`page.tsx` is a **composition layer only**. It must not contain large blocks of JSX, business logic, or UI details. All UI lives in components, organized by page or feature.
+
+## 15. What `page.tsx` May Contain
+
+- Imports of section components
+- Server-side data fetching (async Server Component)
+- Passing fetched data to components as props
+- `generateMetadata` / `metadata` exports
+- Layout composition (arranging sections in order)
+
+## 16. What `page.tsx` Must NOT Contain
+
+- More than ~40 lines of JSX
+- Inline UI sections (hero, cards, tables, forms, modals)
+- Complex `useState` / `useEffect` logic
+- Helper functions, formatters, or type definitions (move to `lib/` or `types/`)
+- Hard-coded content arrays that belong in a data file
+- Styling or markup that repeats elsewhere in the app
+
+If `page.tsx` grows beyond these limits, split it before finishing the task.
+
+## 17. Folder Structure
+
+```
+app/
+  (routes)/
+    <page-name>/
+      page.tsx              # composes sections only
+components/
+  ui/                       # generic primitives (Button, Input, Modal, Badge)
+  shared/                   # reused across many pages (Navbar, Footer, Sidebar)
+  <page-or-feature>/        # page-specific components, one folder per page/feature
+    SectionName.tsx
+hooks/                      # custom hooks (useDebounce, useCart)
+lib/                        # helpers, API clients, formatters, constants
+types/                      # shared TypeScript types and interfaces
+```
+
+### Placement rules
+
+| Component type                                | Location                        |
+| --------------------------------------------- | ------------------------------- |
+| Generic, no business logic, used anywhere     | `components/ui/`                |
+| Used by 2+ different pages/features           | `components/shared/`            |
+| Used by one page or feature only              | `components/<page-or-feature>/` |
+| Used by one route and nothing else (optional) | `app/<route>/_components/`      |
+
+Pick **one** convention (global `components/<page-or-feature>/` or route-level `_components/`) and use it consistently. The default for this repo is global `components/<page-or-feature>/`.
+
+## 18. Splitting Rules
+
+Create a new component when a section:
+
+- Is reusable, or likely to be reused
+- Has its own state, effects, or event handlers
+- Is a distinct visual section (Hero, Features, Pricing, FAQ, Table, Filters)
+- Makes the parent file hard to scan
+
+Do **not** split when a piece is tiny (under ~20 lines), used once, and has no state. Avoid creating a file per `<div>`.
+
+## 19. Server vs Client Components
+
+- Default to **Server Components**. Do not add `"use client"` unless required.
+- Add `"use client"` only to components that use state, effects, browser APIs, or event handlers.
+- Push `"use client"` as far down the tree as possible. Wrap only the interactive leaf, not the whole section.
+- Fetch data in Server Components (usually `page.tsx` or a server section) and pass it down as props.
+- Never mark `page.tsx` as `"use client"` just to use a hook. Extract the interactive part into a client component instead.
+
+## 20. Naming Conventions
+
+- Component files and names: `PascalCase` (`StatsCards.tsx`)
+- Hooks: `camelCase` starting with `use` (`useOrders.ts`)
+- Utility files: `camelCase` or `kebab-case`, pick one and stay consistent
+- Folders: `kebab-case` (`user-profile/`)
+- One exported component per file; file name matches the component name
+- Prefer default exports for components, named exports for utilities and hooks
+
+## 21. Props and Types
+
+- Every component with props must have a typed props interface.
+- Name it `<ComponentName>Props`.
+- Shared types go in `types/`. Types used by a single component stay in that file.
+- Do not use `any`. Use `unknown` or proper types.
+
+```tsx
+interface StatsCardsProps {
+  stats: Stat[];
+}
+
+export default function StatsCards({ stats }: StatsCardsProps) {
+  // ...
+}
+```
+
+## 22. Data, Constants, and Logic
+
+- Static content (nav links, feature lists, FAQ items) goes in `lib/constants/` or a `data.ts` beside the feature, not inline in JSX.
+- API calls and data transformations go in `lib/` or `services/`, not inside components.
+- Reusable stateful logic goes in `hooks/`.
+
+## 23. Imports
+
+- Use the `@/` path alias for all imports (`@/components/dashboard/StatsCards`).
+- Avoid deep relative paths like `../../../`.
+- Barrel files (`index.ts`) are allowed per folder for short imports, but do not nest barrels or re-export entire large folders (hurts tree-shaking).
+- Order imports: React/Next, third-party, `@/` internal, relative, styles.
+
+## 24. Styling
+
+- Follow the styling approach already used in the repo (Tailwind, CSS Modules, etc.). Do not introduce a new one.
+- Keep styles with the component. Do not create global CSS for component-specific styling.
+- Reuse `components/ui/` primitives instead of re-styling raw elements.
+
+## 25. Adding a New Page: Checklist
+
+1. Create `app/<route>/page.tsx` with composition only.
+2. Create `components/<page-name>/` for the page's components.
+3. Build each section as its own component in that folder.
+4. Move shared pieces to `components/shared/` or `components/ui/` if they already exist or are reused.
+5. Put types in `types/`, constants in `lib/`, hooks in `hooks/`.
+6. Mark only interactive components with `"use client"`.
+7. Confirm `page.tsx` is short and readable.
+
+## 26. Refactoring an Existing Large `page.tsx`
+
+1. Identify logical sections (header, hero, list, filters, footer).
+2. Extract each section into `components/<page-name>/`.
+3. Move inline data, types, and helpers to the proper folders.
+4. Extract only the interactive parts as client components.
+5. Keep behavior and visuals **identical**. Refactoring must not change functionality or design.
+6. Run lint, type check, and build to verify nothing broke.
+
+## 27. Quality Checks Before Finishing
+
+Always run these and fix any errors:
+
+```
+npm run lint
+npx tsc --noEmit
+npm run build
+```
+
+(Use the package manager already in the repo: pnpm, yarn, or bun.)
+
+## 28. Do Not
+
+- Do not put everything in `page.tsx`.
+- Do not create folders by file type (`cards/`, `modals/`, `tables/`) that mix unrelated pages.
+- Do not duplicate components. Search `components/` for an existing one first.
+- Do not add dependencies without asking.
+- Do not change unrelated files or rename existing structure unless asked.
+- Do not leave unused imports, dead code, or commented-out blocks.
+
+## 29. When Unsure
+
+If a placement decision is unclear (shared vs page-specific, split vs inline), choose the simpler option, follow the closest existing pattern in the repo, and mention the decision briefly in your summary.

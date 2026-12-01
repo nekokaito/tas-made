@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
-import { ReferencePhoto } from "@/components/share/reference-photo";
+import { ReferencePhoto } from "@/components/shared/reference-photo";
 import { ReferenceImageViewer } from "./reference-image-viewer";
-import SiteLoader from "@/components/share/site-loader";
+import SiteLoader from "@/components/shared/site-loader";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -49,7 +49,7 @@ import {
   type CmsDetail,
   type CmsList,
   type CmsRow,
-} from "./client";
+} from "@/lib/cms/client";
 import type { Json } from "@/types/database";
 import type { ProductDraft } from "@/lib/cms/product-draft";
 

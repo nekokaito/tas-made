@@ -1,7 +1,7 @@
 "use client";
 import ProductGrid from "@/components/products/product-grid";
 import CatalogState from "@/components/products/catalog-state";
-import { useCatalog } from "@/lib/use-catalog";
+import { useCatalog } from "@/hooks/useCatalog";
 import styles from "./home.module.css";
 
 export default function NewArrivals() {

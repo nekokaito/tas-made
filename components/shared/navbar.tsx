@@ -14,7 +14,7 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
 import { selectCartItemCount, useCartStore } from "@/lib/cart-store";
-import { useFavorites } from "@/lib/use-favorites";
+import { useFavorites } from "@/hooks/useFavorites";
 import CustomerAvatar from "@/components/auth/customer-avatar";
 import BagTrigger from "./bag-trigger";
 

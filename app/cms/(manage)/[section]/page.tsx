@@ -1,12 +1,12 @@
 import { notFound } from "next/navigation";
 import { CmsModule } from "@/components/cms/module";
-import { labels } from "@/components/cms/client";
+import { labels } from "@/lib/cms/client";
 
-export default async function CmsSection({
-  params,
-}: {
+interface CmsSectionProps {
   params: Promise<{ section: string }>;
-}) {
+}
+
+export default async function CmsSection({ params }: CmsSectionProps) {
   const { section } = await params;
   if (!Object.hasOwn(labels, section)) notFound();
   return <CmsModule key={section} section={section} />;

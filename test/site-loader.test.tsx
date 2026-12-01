@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
-import SiteLoader from "../components/share/site-loader";
+import SiteLoader from "../components/shared/site-loader";
 import CatalogState from "../components/products/catalog-state";
-import type { useCatalog } from "../lib/use-catalog";
+import type { useCatalog } from "@/hooks/useCatalog";
 
 test("the yarn loader announces its contextual label and keeps visible text short", () => {
   const markup = renderToStaticMarkup(

@@ -10,13 +10,13 @@ import {
 import Link from "next/link";
 import Image from "next/image";
 import { selectCartItemCount, useCartStore } from "@/lib/cart-store";
-import { useFavorites } from "@/lib/use-favorites";
+import { useFavorites } from "@/hooks/useFavorites";
 import AddToBagSection from "@/components/products/add-bag-section";
 import RelatedProducts from "@/components/products/related-products";
 import CatalogState from "@/components/products/catalog-state";
-import { useCatalog } from "@/lib/use-catalog";
+import { useCatalog } from "@/hooks/useCatalog";
 import type { Product } from "@/types/product";
-import BagTrigger from "@/components/share/bag-trigger";
+import BagTrigger from "@/components/shared/bag-trigger";
 
 export default function ProductDetail({
   productId,

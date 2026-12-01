@@ -4,7 +4,11 @@ import type { CustomOrder } from "@/lib/custom-orders";
 const chatLink =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-[#71344f] px-4 py-2 text-sm text-[#71344f] hover:bg-[#eddbeb] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#925b79]";
 
-export function RequestContact({ status }: { status: CustomOrder["status"] }) {
+interface RequestContactProps {
+  status: CustomOrder["status"];
+}
+
+export default function RequestContact({ status }: RequestContactProps) {
   if (status !== "accepted") return null;
   const instagramId = process.env.NEXT_PUBLIC_INSTAGRAM_USER_ID;
   const facebookId =

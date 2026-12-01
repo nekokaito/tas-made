@@ -1,8 +1,8 @@
 "use client";
 
 import type { ReactNode } from "react";
-import type { useCatalog } from "@/lib/use-catalog";
-import SiteLoader from "@/components/share/site-loader";
+import type { useCatalog } from "@/hooks/useCatalog";
+import SiteLoader from "@/components/shared/site-loader";
 
 export default function CatalogState({
   query,

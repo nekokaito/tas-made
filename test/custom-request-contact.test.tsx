@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
-import { RequestContact } from "../app/custom-order/request-contact";
+import RequestContact from "@/components/custom-order/RequestContact";
 
 test("only accepted requests offer Instagram and Facebook chat for changes or cancellation", () => {
   const markup = renderToStaticMarkup(<RequestContact status="accepted" />);

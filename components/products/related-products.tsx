@@ -9,7 +9,7 @@ import Image from "next/image";
 import Link from "next/link";
 import gsap from "gsap";
 import { useProductStore } from "@/lib/product-store";
-import { useCatalog } from "@/lib/use-catalog";
+import { useCatalog } from "@/hooks/useCatalog";
 
 export default function RelatedProducts({ productId }: { productId: string }) {
   const { data } = useCatalog();
