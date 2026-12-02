@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { History } from "lucide-react";
 import { useNotifications } from "@/hooks/useNotifications";
 import NotificationList from "@/components/shared/NotificationList";
 
@@ -17,7 +18,15 @@ export default function NotificationHistory({
       aria-labelledby="notification-history"
       className="mt-5 scroll-mt-20 rounded-[2rem] border border-[#e8dce5] bg-white/80 p-6 sm:p-9"
     >
-      <h2 id="notification-history" className="loubag-font text-2xl">
+      <h2
+        id="notification-history"
+        className="loubag-font flex items-center gap-2.5 text-2xl mb-7"
+      >
+        <History
+          aria-hidden="true"
+          className="size-5 shrink-0 text-current"
+          strokeWidth={1.6}
+        />
         Notifications
       </h2>
       {query.isError ? (

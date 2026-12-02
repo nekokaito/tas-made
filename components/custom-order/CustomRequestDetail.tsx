@@ -16,6 +16,7 @@ interface CustomRequestDetailProps {
   saving: boolean;
   reviewProposal: (status: "accepted" | "declined") => Promise<void>;
   onBack: () => void;
+  standalone?: boolean;
 }
 export default function CustomRequestDetail({
   selected,
@@ -23,12 +24,14 @@ export default function CustomRequestDetail({
   saving,
   reviewProposal,
   onBack,
+  standalone,
 }: CustomRequestDetailProps) {
   const addCustomOrderItem = useCartStore((state) => state.addCustomOrderItem);
   const bagItems = useCartStore((state) => state.items);
   const referenceProduct = products.find(
     (product) => product.id === selected.reference_product_id,
   );
+  const Heading = standalone ? "h1" : "h2";
   return (
     <section className={styles.panel} aria-labelledby="detail-title">
       <button type="button" className="back-button" onClick={onBack}>
@@ -37,9 +40,9 @@ export default function CustomRequestDetail({
       <div className={styles.detailHeading}>
         <div>
           <p className={styles.date}>Product ID: {selected.product_code}</p>
-          <h2 id="detail-title" className="loubag-font">
+          <Heading id="detail-title" className="loubag-font">
             {selected.title}
-          </h2>
+          </Heading>
         </div>
         <span className={`${styles.status} ${styles[selected.status]}`}>
           {statusLabel(selected.status)}

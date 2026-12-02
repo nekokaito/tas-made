@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useCustomerSession } from "@/hooks/useCustomerSession";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { useCatalog } from "@/hooks/useCatalog";
 import { useCartStore } from "@/lib/cart-store";
@@ -18,22 +19,41 @@ import { useCustomOrderDraft } from "@/hooks/useCustomOrderDraft";
 import CustomRequestForm from "@/components/custom-order/CustomRequestForm";
 import CustomRequestDetail from "@/components/custom-order/CustomRequestDetail";
 import CustomRequestList from "@/components/custom-order/CustomRequestList";
-export default function CustomRequests() {
-  const { data } = useCustomerSession();
-  return <CustomOrderContent key={data?.customer.id ?? "guest"} />;
+interface CustomRequestsProps {
+  requestCode?: string;
 }
 
-function CustomOrderContent() {
+export default function CustomRequests({ requestCode }: CustomRequestsProps) {
+  const { data } = useCustomerSession();
+  return (
+    <CustomOrderContent
+      key={`${data?.customer.id ?? "guest"}:${requestCode ?? ""}`}
+      requestCode={requestCode}
+    />
+  );
+}
+
+interface CustomOrderContentProps {
+  requestCode?: string;
+}
+
+function CustomOrderContent({ requestCode }: CustomOrderContentProps) {
+  const router = useRouter();
   const catalog = useCatalog();
   const { data } = catalog;
   const products = data?.products ?? [];
   const session = useCustomerSession();
   const customerId = session.data?.customer.id;
   const requests = useQuery({
-    queryKey: ["customer", "custom-orders", customerId],
+    queryKey: requestCode
+      ? ["customer", "custom-orders", customerId, requestCode]
+      : ["customer", "custom-orders", customerId],
     enabled: !!customerId,
     queryFn: async ({ signal }) => {
-      const data = await customRequestApi<CustomOrderList>({ signal });
+      const data = await customRequestApi<CustomOrderList>(
+        { signal },
+        requestCode,
+      );
       if (data.customerId !== customerId)
         throw new Error("Your account changed. Please reload.");
       return data;
@@ -44,12 +64,14 @@ function CustomOrderContent() {
   const orders = requests.data?.orders ?? [];
   const loading = session.isPending || (!!customerId && requests.isPending);
   const [view, setView] = useState<"list" | "form">("list");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedCode, setSelectedCode] = useState<string | null>(null);
   const [error, setError] = useState("");
   const { cache, mutation } = useCustomOrderMutation(customerId);
   const saving = mutation.isPending;
   const addCustomOrderItem = useCartStore((state) => state.addCustomOrderItem);
-  const selected = orders.find((order) => order.id === selectedId);
+  const selected = orders.find(
+    (order) => order.product_code === (requestCode ?? selectedCode),
+  );
   const draft = useCustomOrderDraft(
     saving,
     setError,
@@ -65,7 +87,7 @@ function CustomOrderContent() {
           ],
         }),
       );
-      setSelectedId(order.id);
+      setSelectedCode(order.product_code);
       setView("list");
     },
   );
@@ -127,11 +149,16 @@ function CustomOrderContent() {
       ) : selected ? (
         <CustomRequestDetail
           selected={selected}
+          standalone={!!requestCode}
           products={products}
           saving={saving}
           reviewProposal={reviewProposal}
           onBack={() => {
-            setSelectedId(null);
+            if (requestCode) {
+              router.push("/custom-order");
+              return;
+            }
+            setSelectedCode(null);
             setError("");
           }}
         />
@@ -141,12 +168,24 @@ function CustomOrderContent() {
         <div className={styles.empty}>
           Your requests could not be loaded. Please retry.
         </div>
+      ) : requestCode ? (
+        <section className={styles.empty}>
+          <p role="status">That custom request is unavailable.</p>
+          <Link href="/custom-order" className="back-button">
+            All requests
+          </Link>
+        </section>
       ) : (
-        <CustomRequestList
-          orders={orders}
-          onCreate={() => setView("form")}
-          onSelect={setSelectedId}
-        />
+        <>
+          {selectedCode && (
+            <p role="status">That custom request is unavailable.</p>
+          )}
+          <CustomRequestList
+            orders={orders}
+            onCreate={() => setView("form")}
+            onSelect={setSelectedCode}
+          />
+        </>
       )}
     </>
   );

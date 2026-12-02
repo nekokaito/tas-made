@@ -1,4 +1,8 @@
 import { beforeEach, expect, mock, test } from "bun:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import CustomRequestList from "../components/custom-order/CustomRequestList";
+import NotebookOpening from "../components/custom-order/NotebookOpening";
 
 mock.module("server-only", () => ({}));
 let rows,
@@ -134,6 +138,59 @@ test("a failed later batch fails the complete list instead of hiding older reque
       "custom-orders",
     ]),
   ).rejects.toMatchObject({ status: 409 });
+});
+
+test("the storefront notebook shows request details and a create action", () => {
+  const request = {
+    id: "request-1",
+    product_code: "TAS-CS001",
+    title: "Crochet bunny",
+    description: "A blue bunny with a bow",
+    status: "accepted",
+    created_at: "2026-12-01T20:00:00Z",
+    hasImage: true,
+  };
+  const actions = { onCreate: () => {}, onSelect: () => {} };
+  const markup = renderToStaticMarkup(
+    createElement(CustomRequestList, {
+      ...actions,
+      orders: [request],
+    }),
+  );
+  for (const text of [
+    'role="list"',
+    "Custom requests",
+    "New request",
+    request.title,
+    request.description,
+    request.product_code,
+    ">Accepted</span>",
+    '<time dateTime="2026-12-01T20:00:00Z">2 Dec 2026</time>',
+    "/api/custom-orders/request-1/reference?size=thumbnail",
+  ]) {
+    expect(markup).toContain(text);
+  }
+  expect(markup).toMatch(
+    /<button type="button"[^>]*><svg[^>]*aria-hidden="true"[^>]*>.*?<\/svg> New request<\/button>/,
+  );
+  const emptyMarkup = renderToStaticMarkup(
+    createElement(CustomRequestList, { ...actions, orders: [] }),
+  );
+  expect(emptyMarkup).toContain("Start a custom order");
+  expect(emptyMarkup).not.toContain('role="list"');
+});
+
+test("the opening cover is decorative and the notebook content renders without animation", () => {
+  const markup = renderToStaticMarkup(
+    createElement(
+      NotebookOpening,
+      null,
+      createElement("h1", null, "Your custom order"),
+    ),
+  );
+  expect(markup).toContain("<h1>Your custom order</h1>");
+  expect(markup).toContain('aria-hidden="true"');
+  expect(markup).not.toContain("style=");
 });
 
 test("custom request details include the linked product picture and propagate lookup failures", async () => {

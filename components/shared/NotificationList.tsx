@@ -1,7 +1,18 @@
+import Link from "next/link";
+import {
+  Bell,
+  CircleCheck,
+  CircleX,
+  Clock3,
+  FileText,
+  Package,
+} from "lucide-react";
 import type { Notice } from "@/hooks/useNotifications";
+import { customOrderHref } from "@/lib/custom-orders";
 
 interface NotificationListProps {
   items: Notice[];
+  onNavigate?: () => void;
 }
 
 const dateFormat = new Intl.DateTimeFormat("en-BD", {
@@ -10,21 +21,72 @@ const dateFormat = new Intl.DateTimeFormat("en-BD", {
   timeZone: "Asia/Dhaka",
 });
 
-export default function NotificationList({ items }: NotificationListProps) {
+function noticeIcon(title: string) {
+  switch (title) {
+    case "Custom request rejected":
+    case "You declined the quote":
+    case "Order not completed":
+    case "Payment rejected":
+      return CircleX;
+    case "You accepted the quote":
+    case "Order completed":
+    case "Payment verified":
+      return CircleCheck;
+    case "Your custom quote is ready":
+      return FileText;
+    case "Custom request pending":
+    case "Payment pending review":
+      return Clock3;
+    case "Custom request ordered":
+    case "Order placed":
+      return Package;
+    default:
+      return Bell;
+  }
+}
+
+export default function NotificationList({
+  items,
+  onNavigate,
+}: NotificationListProps) {
   return (
     <ul className="divide-y divide-pink-100">
-      {items.map((item) => (
-        <li key={item.id} className="py-3 break-words">
-          <p className="font-semibold">{item.title}</p>
-          <p className="mt-1 text-sm">{item.message}</p>
-          <p className="mt-1 text-xs text-stone-600">
-            <time dateTime={item.created_at}>
-              {dateFormat.format(new Date(item.created_at))}
-            </time>
-            {!item.is_read && " · Unread"}
-          </p>
-        </li>
-      ))}
+      {items.map((item) => {
+        const Icon = noticeIcon(item.title);
+        const rejectedRequest =
+          item.title === "Custom request rejected" ? item.customRequest : null;
+        return (
+          <li key={item.id} className="flex items-start gap-3 py-3">
+            <Icon
+              aria-hidden="true"
+              className="mt-0.5 size-[18px] shrink-0 text-current"
+              strokeWidth={1.6}
+            />
+            <div className="min-w-0 break-words">
+              <p className="font-semibold">{item.title}</p>
+              {rejectedRequest && (
+                <p className="mt-1 text-sm">
+                  {rejectedRequest.title}{" "}
+                  <Link
+                    href={customOrderHref(rejectedRequest.product_code)}
+                    className="font-semibold underline underline-offset-2"
+                    onNavigate={onNavigate}
+                  >
+                    #{rejectedRequest.product_code}
+                  </Link>
+                </p>
+              )}
+              <p className="mt-1 text-sm">{item.message}</p>
+              <p className="mt-1 text-xs text-stone-600">
+                <time dateTime={item.created_at}>
+                  {dateFormat.format(new Date(item.created_at))}
+                </time>
+                {!item.is_read && " · Unread"}
+              </p>
+            </div>
+          </li>
+        );
+      })}
     </ul>
   );
 }

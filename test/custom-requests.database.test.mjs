@@ -1,7 +1,107 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { createDatabase } from "./cms-db.mjs";
+
+test("notification migrations deliver existing and new custom request notices only to their owner", async () => {
+  const db = await createDatabase({
+    through: "20261130100000_custom_request_picture_required.sql",
+  });
+  const admin = randomUUID();
+  const customer = randomUUID();
+  const other = randomUUID();
+  const pending = randomUUID();
+  const quoted = randomUUID();
+  const rejected = randomUUID();
+  const newRequest = randomUUID();
+  const actor = (id, sql, values = []) =>
+    db.transaction(async (tx) => {
+      await tx.exec("set local role authenticated");
+      await tx.query("select set_config('request.jwt.claim.sub',$1,true)", [
+        id,
+      ]);
+      return tx.query(sql, values);
+    });
+  const submit = (id) =>
+    actor(
+      customer,
+      "select public.customer_submit_request($1,'Custom cat','A blue crochet cat',null,$2)",
+      [id, `tasmade/custom-orders/${customer}/${id}`],
+    );
+  const unread = (id) =>
+    actor(
+      id,
+      "select custom_order_id, title, message from public.notifications where not is_read order by title",
+    ).then(({ rows }) => rows);
+  const migrate = async (filename) => {
+    const directory = new URL("../supabase/migrations/", import.meta.url);
+    await db.exec(await readFile(new URL(filename, directory), "utf8"));
+  };
+
+  try {
+    await db.query(
+      "insert into auth.users(id,email) values($1,'admin@requests.invalid'),($2,'owner@requests.invalid'),($3,'other@requests.invalid')",
+      [admin, customer, other],
+    );
+    await db.query(
+      "insert into public.admins(id,name,email) values($1,'Admin','')",
+      [admin],
+    );
+    await db.query(
+      "insert into public.users(id,name,email) values($1,'Owner',''),($2,'Other','')",
+      [customer, other],
+    );
+    for (const id of [pending, quoted, rejected]) await submit(id);
+    await actor(admin, "select public.cms_review_request($1,'quoted',150,'')", [
+      quoted,
+    ]);
+    await actor(
+      admin,
+      "select public.cms_review_request($1,'rejected',null,'Cannot make this design')",
+      [rejected],
+    );
+    assert.deepEqual(await unread(customer), []);
+
+    await migrate("20261201090000_customer_notifications.sql");
+    await submit(newRequest);
+    const backfill =
+      "20261202090000_backfill_pending_custom_request_notifications.sql";
+    await migrate(backfill);
+    await migrate(backfill);
+    const notices = await unread(customer);
+    assert.equal(notices.length, 4);
+    assert.equal(
+      new Set(notices.map((notice) => notice.custom_order_id)).size,
+      4,
+    );
+    const noticesByRequest = new Map(
+      notices.map((notice) => [notice.custom_order_id, notice]),
+    );
+    for (const id of [pending, newRequest]) {
+      assert.equal(noticesByRequest.get(id)?.title, "Custom request pending");
+      assert.equal(
+        noticesByRequest.get(id)?.message,
+        "Custom cat is awaiting review.",
+      );
+    }
+    assert.equal(
+      noticesByRequest.get(quoted)?.title,
+      "Your custom quote is ready",
+    );
+    assert.equal(
+      noticesByRequest.get(rejected)?.title,
+      "Custom request rejected",
+    );
+    assert.equal(
+      noticesByRequest.get(rejected)?.message,
+      "Cannot make this design",
+    );
+    assert.deepEqual(await unread(other), []);
+  } finally {
+    await db.close();
+  }
+});
 
 test("custom requests enforce ownership, pending submission, admin review and customer-only acceptance", async () => {
   const db = await createDatabase();

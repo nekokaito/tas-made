@@ -23,7 +23,10 @@ export function GET(request: Request) {
     const size = view === "unread" ? 5 : 10;
     let query = supabase
       .from("notifications")
-      .select("id,title,message,is_read,created_at", { count: "exact" })
+      .select(
+        "id,title,message,is_read,created_at,customRequest:custom_orders!notifications_custom_order_id_fkey(title,product_code)",
+        { count: "exact" },
+      )
       .eq("user_id", customer.id);
     if (view === "unread") query = query.eq("is_read", false);
     const offset = (page - 1) * size;

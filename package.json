@@ -7,6 +7,7 @@
     "test:catalog": "bun test test/catalog.test.mjs test/product-url.test.ts test/product-images.test.ts",
     "test:bag": "bun test test/bag-drawer.test.tsx",
     "test:loader": "bun test test/site-loader.test.tsx",
+    "test:notifications": "bun test test/notification-list.test.jsx",
     "test:orders": "bun test test/customer-orders.test.mjs && node --test test/customer-orders.database.test.mjs",
     "test:custom-requests": "bun test test/custom-request-contact.test.tsx test/reference-photo.test.tsx test/cms-request-customer.test.tsx test/cms-custom-request-cards.test.tsx && bun test test/custom-requests-api.test.mjs && bun test test/custom-request-list.test.mjs && bun test test/cms-custom-reference.test.mjs && node --test test/custom-requests.database.test.mjs test/custom-product-code-migration.test.mjs",
     "test:favorites": "bun test test/favorites-api.test.mjs && bun test test/favorites-client.test.mjs && node --test test/favorites.database.test.mjs",

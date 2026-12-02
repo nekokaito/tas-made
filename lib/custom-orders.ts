@@ -23,10 +23,22 @@ export type CustomOrderList = {
   orders: CustomOrder[];
 };
 
+export function isCustomProductCode(code: string): boolean {
+  return /^TAS-CS[0-9]{3,19}$/.test(code);
+}
+
+export function customOrderHref(productCode: string): string {
+  return `/custom-order/${encodeURIComponent(productCode)}`;
+}
+
 export async function customRequestApi<T>(
   options: RequestInit = {},
+  productCode?: string,
 ): Promise<T> {
-  const response = await fetch("/api/custom-orders", {
+  const url = productCode
+    ? `/api/custom-orders?request=${encodeURIComponent(productCode)}`
+    : "/api/custom-orders";
+  const response = await fetch(url, {
     ...options,
     cache: "no-store",
   });
@@ -40,11 +52,11 @@ export async function customRequestApi<T>(
 
 export function statusLabel(status: CustomOrder["status"]) {
   const labels = {
-    pending: "Pending review",
+    pending: "Pending",
     quoted: "Quote ready",
-    accepted: "Proposal accepted",
+    accepted: "Accepted",
     rejected: "Rejected",
-    declined: "Proposal declined",
+    declined: "Declined",
     ordered: "Ordered",
   };
   return labels[status];

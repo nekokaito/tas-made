@@ -6,7 +6,12 @@ import type { Database } from "@/types/database";
 export type Notice = Pick<
   Database["public"]["Tables"]["notifications"]["Row"],
   "id" | "title" | "message" | "created_at" | "is_read"
->;
+> & {
+  customRequest: Pick<
+    Database["public"]["Tables"]["custom_orders"]["Row"],
+    "title" | "product_code"
+  > | null;
+};
 interface NotificationPage {
   customerId: string;
   items: Notice[];

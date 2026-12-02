@@ -136,6 +136,46 @@ const stub = createServer(async (req, res) => {
     res.setHeader("Content-Range", "*/0");
     return json([]);
   }
+  if (url.pathname === "/rest/v1/notifications" && id === customerId) {
+    if (
+      url.searchParams.get("user_id") !== `eq.${customerId}` ||
+      !url.searchParams
+        .get("select")
+        ?.includes(
+          "customRequest:custom_orders!notifications_custom_order_id_fkey(title,product_code)",
+        )
+    )
+      return json({ code: "PGRST200" }, 400);
+    res.setHeader("Content-Range", "0-0/1");
+    return json([
+      {
+        id: "test-notice",
+        title: "Custom request rejected",
+        message: "We cannot make this design.",
+        is_read: false,
+        created_at: "2026-12-02T09:00:00Z",
+        customRequest: { title: "Crochet cat", product_code: "TAS-CS002" },
+      },
+    ]);
+  }
+  if (url.pathname === "/rest/v1/custom_orders" && id === customerId) {
+    if (url.searchParams.get("user_id") !== `eq.${customerId}`)
+      return json({ code: "42501" }, 403);
+    const requestedCode = url.searchParams.get("product_code");
+    const rejectedRequest = {
+      id: "00000000-0000-4000-8000-000000000003",
+      product_code: "TAS-CS002",
+      title: "Crochet cat",
+      description: "A blue crochet cat",
+      status: "rejected",
+      admin_note: "We cannot make this design.",
+      created_at: "2026-12-02T09:00:00Z",
+      reference_image_public_id: null,
+    };
+    if (requestedCode === `eq.${rejectedRequest.product_code}`)
+      return json([rejectedRequest]);
+    return json(requestedCode ? [] : [rejectedRequest]);
+  }
   return json({ code: "PGRST205" }, 404);
 });
 
@@ -303,6 +343,26 @@ try {
   assert.equal(result.status, 200);
   const customerCookie = cookie;
   assert.equal((await request("/api/auth/session")).status, 200);
+  for (const view of ["unread", "history"]) {
+    const notices = await request(`/api/auth/notifications?view=${view}`);
+    assert.equal(notices.status, 200);
+    const page = await notices.json();
+    assert.equal(page.customerId, customerId);
+    assert.deepEqual(page.items[0].customRequest, {
+      title: "Crochet cat",
+      product_code: "TAS-CS002",
+    });
+  }
+  const linkedRequest = await request("/api/custom-orders?request=TAS-CS002");
+  assert.equal(linkedRequest.status, 200);
+  const linkedData = await linkedRequest.json();
+  assert.equal(linkedData.customerId, customerId);
+  assert.equal(linkedData.orders.length, 1);
+  assert.equal(linkedData.orders[0].status, "rejected");
+  assert.equal(linkedData.orders[0].product_code, "TAS-CS002");
+  const unavailable = await request("/api/custom-orders?request=TAS-CS003");
+  assert.equal(unavailable.status, 200);
+  assert.deepEqual((await unavailable.json()).orders, []);
   assert.equal((await request("/api/cms/session")).status, 401);
   result = await request("/api/cms/session", "POST", {
     email: "admin@example.invalid",

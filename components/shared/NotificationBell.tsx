@@ -101,7 +101,10 @@ export default function NotificationBell() {
           ) : (
             <>
               {count ? (
-                <NotificationList items={query.data.items} />
+                <NotificationList
+                  items={query.data.items}
+                  onNavigate={() => setOpen(false)}
+                />
               ) : (
                 <p className="py-3 text-sm">No unread notifications.</p>
               )}

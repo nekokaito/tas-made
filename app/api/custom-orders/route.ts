@@ -10,6 +10,7 @@ import {
 } from "@/lib/custom-request-media";
 import { readImageForm, uploadImage } from "@/lib/media";
 import type { Database } from "@/types/database";
+import { isCustomProductCode } from "@/lib/custom-orders";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -55,9 +56,25 @@ function checkError(error: { code: string } | null) {
   throw new AuthError(503, "Custom requests are unavailable. Please retry.");
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   return authEndpoint(async () => {
     const { supabase, customer } = await requireCustomer();
+    const productCode = new URL(request.url).searchParams.get("request");
+    if (productCode !== null) {
+      if (!isCustomProductCode(productCode))
+        throw new AuthError(400, "Invalid custom product ID.");
+      const result = await supabase
+        .from("custom_orders")
+        .select(selection)
+        .eq("user_id", customer.id)
+        .eq("product_code", productCode)
+        .maybeSingle();
+      checkError(result.error);
+      return {
+        customerId: customer.id,
+        orders: result.data ? [publicRequest(result.data)] : [],
+      };
+    }
     const orders = [];
     const batchSize = 500;
     for (let offset = 0; ; offset += batchSize) {
