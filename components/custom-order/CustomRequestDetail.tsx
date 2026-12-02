@@ -1,4 +1,5 @@
 import { productHref } from "@/lib/product-url";
+import CustomerAvatar from "@/components/auth/customer-avatar";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight } from "lucide-react";
@@ -10,6 +11,12 @@ import BagTrigger from "@/components/shared/bag-trigger";
 import RequestContact from "@/components/custom-order/RequestContact";
 import { ReferencePhoto } from "@/components/shared/reference-photo";
 import { productFromCustomOrder, statusLabel } from "@/lib/custom-orders";
+
+const sentDate = new Intl.DateTimeFormat("en-GB", {
+  dateStyle: "long",
+  timeZone: "Asia/Dhaka",
+});
+
 interface CustomRequestDetailProps {
   selected: CustomOrder;
   products: Product[];
@@ -32,45 +39,41 @@ export default function CustomRequestDetail({
     (product) => product.id === selected.reference_product_id,
   );
   const Heading = standalone ? "h1" : "h2";
+  const Subheading = standalone ? "h2" : "h3";
   return (
-    <section className={styles.panel} aria-labelledby="detail-title">
-      <button type="button" className="back-button" onClick={onBack}>
-        <ArrowLeft size={16} aria-hidden="true" /> All requests
-      </button>
-      <div className={styles.detailHeading}>
-        <div>
-          <p className={styles.date}>Product ID: {selected.product_code}</p>
-          <Heading id="detail-title" className="loubag-font">
-            {selected.title}
-          </Heading>
-        </div>
-        <span className={`${styles.status} ${styles[selected.status]}`}>
-          {statusLabel(selected.status)}
-        </span>
-      </div>
-      <p className={styles.date}>
-        Sent{" "}
-        {new Date(selected.created_at).toLocaleDateString(undefined, {
-          year: "numeric",
-          month: "long",
-          day: "numeric",
-        })}
-      </p>
-      {selected.hasImage && (
-        <ReferencePhoto
-          src={`/api/custom-orders/${selected.id}/reference`}
-          fullSizeSrc={`/api/custom-orders/${selected.id}/reference?size=original`}
-          alt="Your reference for this custom order"
-          className={styles.detailPhoto}
-        />
+    <section className={styles.letter} aria-labelledby="detail-title">
+      {!standalone && (
+        <button type="button" className="back-button" onClick={onBack}>
+          <ArrowLeft size={16} aria-hidden="true" /> All requests
+        </button>
       )}
-      <div className={styles.detailGrid}>
-        <div>
-          <h3>Your idea</h3>
-          <p className={styles.multiline}>{selected.description}</p>
+      <header className={styles.detailHeading}>
+        <div className={styles.letterMeta}>
+          <p className={styles.letterCode}>
+            Product ID: {selected.product_code}
+          </p>
+          <span className={`${styles.status} ${styles[selected.status]}`}>
+            {statusLabel(selected.status)}
+          </span>
         </div>
-        <div>
-          <h3>Reference product</h3>
+        <Heading id="detail-title" className="loubag-font">
+          {selected.title}
+        </Heading>
+        <p className={styles.date}>
+          Sent{" "}
+          <time dateTime={selected.created_at}>
+            {sentDate.format(new Date(selected.created_at))}
+          </time>
+        </p>
+      </header>
+      <div className={styles.detailGrid}>
+        <div className={styles.letterBody}>
+          <div className={styles.ideaHeading}>
+            <CustomerAvatar showNameTooltip />
+            <Subheading>Idea</Subheading>
+          </div>
+          <p className={styles.multiline}>{selected.description}</p>
+          <Subheading>Reference product</Subheading>
           {referenceProduct ? (
             <Link
               href={productHref(referenceProduct)}
@@ -83,17 +86,28 @@ export default function CustomRequestDetail({
                 height={56}
               />
               {referenceProduct.name}
-              <ArrowRight size={16} />
+              <ArrowRight size={16} aria-hidden="true" />
             </Link>
           ) : (
             <p>None selected</p>
           )}
         </div>
+        {selected.hasImage && (
+          <figure className={styles.photoMount}>
+            <ReferencePhoto
+              src={`/api/custom-orders/${selected.id}/reference`}
+              fullSizeSrc={`/api/custom-orders/${selected.id}/reference?size=original`}
+              alt="Your reference for this custom order"
+              className={styles.detailPhoto}
+            />
+            <figcaption>Reference photo</figcaption>
+          </figure>
+        )}
       </div>
       <div className={styles.response}>
         {selected.status === "pending" && (
           <>
-            <h3>We have your idea ♡</h3>
+            <Subheading>We have your idea ♡</Subheading>
             <p>
               Your idea is pending review. Our team will review the details and
               send you a proposal or a note.
@@ -102,7 +116,7 @@ export default function CustomRequestDetail({
         )}
         {selected.status === "quoted" && (
           <>
-            <h3>Your proposal is ready</h3>
+            <Subheading>Your proposal is ready</Subheading>
             {selected.admin_note && <p>{selected.admin_note}</p>}
             <p className={styles.price}>
               Quoted cost: ৳{selected.quoted_price?.toLocaleString()}
@@ -111,28 +125,30 @@ export default function CustomRequestDetail({
               Accept this proposal to add your custom piece to your bag. Once
               accepted, the request cannot be cancelled.
             </p>
-            <button
-              type="button"
-              className={styles.primaryButton}
-              disabled={saving}
-              onClick={() => void reviewProposal("accepted")}
-            >
-              {saving ? "Accepting…" : "Accept proposal and add to bag"}{" "}
-              <ArrowRight size={18} />
-            </button>
-            <button
-              type="button"
-              className={styles.cancelButton}
-              disabled={saving}
-              onClick={() => void reviewProposal("declined")}
-            >
-              Decline proposal
-            </button>
+            <div className={styles.proposalActions}>
+              <button
+                type="button"
+                className={styles.primaryButton}
+                disabled={saving}
+                onClick={() => void reviewProposal("accepted")}
+              >
+                {saving ? "Accepting…" : "Accept proposal and add to bag"}
+                <ArrowRight size={18} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className={styles.cancelButton}
+                disabled={saving}
+                onClick={() => void reviewProposal("declined")}
+              >
+                Decline proposal
+              </button>
+            </div>
           </>
         )}
         {selected.status === "rejected" && (
           <>
-            <h3>We can&apos;t make this one</h3>
+            <Subheading>We can&apos;t make this one</Subheading>
             <p>
               {selected.admin_note ||
                 "This request was declined. You can always send us another idea."}
@@ -141,7 +157,7 @@ export default function CustomRequestDetail({
         )}
         {selected.status === "accepted" && (
           <>
-            <h3>Proposal accepted!</h3>
+            <Subheading>Proposal accepted!</Subheading>
             {selected.admin_note && <p>{selected.admin_note}</p>}
             <p className={styles.price}>
               Agreed cost:{" "}
@@ -173,13 +189,13 @@ export default function CustomRequestDetail({
         )}
         {selected.status === "declined" && (
           <>
-            <h3>Proposal declined</h3>
+            <Subheading>Proposal declined</Subheading>
             <p>You declined this proposal. You can send us another idea.</p>
           </>
         )}
         {selected.status === "ordered" && (
           <>
-            <h3>Custom piece ordered</h3>
+            <Subheading>Custom piece ordered</Subheading>
             <p>This request has already been ordered.</p>
           </>
         )}

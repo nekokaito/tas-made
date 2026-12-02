@@ -17,9 +17,11 @@ import { useFavorites } from "@/hooks/useFavorites";
 import CustomerAvatar from "@/components/auth/customer-avatar";
 import NotificationBell from "@/components/shared/NotificationBell";
 import BagTrigger from "./bag-trigger";
+import styles from "./navbar.module.css";
 
 export default function Header() {
   const pathname = usePathname();
+  const isProfile = pathname === "/profile";
   const itemCount = useCartStore(selectCartItemCount);
   const favoriteCount = useFavorites().displayCount;
 
@@ -125,9 +127,15 @@ export default function Header() {
           <Link
             href="/profile"
             aria-label="Your profile"
-            className="flex-col items-center gap-1 hidden md:flex"
+            aria-current={isProfile ? "page" : undefined}
+            className={`flex-col items-center gap-1 hidden md:flex ${styles.profileLink}`}
           >
-            <CustomerAvatar />
+            <span className={styles.profileAvatar}>
+              <CustomerAvatar />
+              {isProfile && (
+                <span className={styles.profileArrival} aria-hidden="true" />
+              )}
+            </span>
           </Link>
         </div>
       </div>

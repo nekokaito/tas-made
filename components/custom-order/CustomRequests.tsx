@@ -3,7 +3,6 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useCustomerSession } from "@/hooks/useCustomerSession";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { useCatalog } from "@/hooks/useCatalog";
 import { useCartStore } from "@/lib/cart-store";
@@ -38,7 +37,6 @@ interface CustomOrderContentProps {
 }
 
 function CustomOrderContent({ requestCode }: CustomOrderContentProps) {
-  const router = useRouter();
   const catalog = useCatalog();
   const { data } = catalog;
   const products = data?.products ?? [];
@@ -154,10 +152,6 @@ function CustomOrderContent({ requestCode }: CustomOrderContentProps) {
           saving={saving}
           reviewProposal={reviewProposal}
           onBack={() => {
-            if (requestCode) {
-              router.push("/custom-order");
-              return;
-            }
             setSelectedCode(null);
             setError("");
           }}
@@ -171,9 +165,6 @@ function CustomOrderContent({ requestCode }: CustomOrderContentProps) {
       ) : requestCode ? (
         <section className={styles.empty}>
           <p role="status">That custom request is unavailable.</p>
-          <Link href="/custom-order" className="back-button">
-            All requests
-          </Link>
         </section>
       ) : (
         <>

@@ -1,6 +1,8 @@
 import { beforeEach, expect, mock, test } from "bun:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import CustomOrderSection from "../components/custom-order/CustomOrderSection";
 import CustomRequestList from "../components/custom-order/CustomRequestList";
 import NotebookOpening from "../components/custom-order/NotebookOpening";
 
@@ -191,6 +193,25 @@ test("the opening cover is decorative and the notebook content renders without a
   expect(markup).toContain("<h1>Your custom order</h1>");
   expect(markup).toContain('aria-hidden="true"');
   expect(markup).not.toContain("style=");
+});
+
+test("only the request detail includes a back link above the custom-order content", () => {
+  const cache = new QueryClient();
+  const renderSection = (props) =>
+    renderToStaticMarkup(
+      createElement(
+        QueryClientProvider,
+        { client: cache },
+        createElement(CustomOrderSection, props),
+      ),
+    );
+  const notebook = renderSection({ introFontClassName: "intro-font" });
+  expect(notebook).toContain("Your custom order");
+  expect(notebook).toContain('<p class="intro-font">Tell us what you imagine.');
+  expect(notebook).not.toContain("Back to home");
+  expect(renderSection({ requestCode: "TAS-CS003" })).toMatch(
+    /<a[^>]*href="\/custom-order"[^>]*>.*?All requests<\/a>/,
+  );
 });
 
 test("custom request details include the linked product picture and propagate lookup failures", async () => {

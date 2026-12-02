@@ -63,7 +63,10 @@ export default function NotificationBell() {
         >
           <Bell className="h-6 w-6" />
           {count > 0 && (
-            <span className="absolute -right-3 -top-3 min-w-5 rounded-full bg-accent px-1 text-xs font-bold text-primary-foreground">
+            <span
+              aria-hidden="true"
+              className="absolute -right-3 -top-3 flex min-w-5 h-5 items-center justify-center rounded-full bg-accent px-1 text-xs font-bold text-primary-foreground"
+            >
               {count}
             </span>
           )}

@@ -4,11 +4,50 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { mock } from "bun:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import CustomRequestPage from "@/app/custom-order/[productCode]/page";
+import Header from "@/components/shared/navbar";
+import NotificationBell from "@/components/shared/NotificationBell";
 import NotificationList from "@/components/shared/NotificationList";
 
+const usePathname = mock(() => "/");
 mock.module("next/navigation", () => ({
+  usePathname,
   useRouter: () => ({ push: mock() }),
 }));
+
+test("the navbar identifies Profile as the current page when entered", () => {
+  const cache = new QueryClient();
+  const renderHeader = () =>
+    renderToStaticMarkup(
+      <QueryClientProvider client={cache}>
+        <Header />
+      </QueryClientProvider>,
+    );
+  const currentProfile =
+    /<a\b(?=[^>]*aria-label="Your profile")(?=[^>]*aria-current="page")/;
+
+  assert.doesNotMatch(renderHeader(), currentProfile);
+  usePathname.mockReturnValueOnce("/profile");
+  assert.match(renderHeader(), currentProfile);
+});
+
+test("the navbar bell labels the unread count once and renders it as a visual badge", () => {
+  const cache = new QueryClient();
+  const customerId = "customer-1";
+  cache.setQueryData(["customer", "session"], { customer: { id: customerId } });
+  cache.setQueryData(["customer", "notifications", customerId, "unread", 1], {
+    customerId,
+    items: [],
+    count: 2,
+    hasMore: false,
+  });
+  const markup = renderToStaticMarkup(
+    <QueryClientProvider client={cache}>
+      <NotificationBell />
+    </QueryClientProvider>,
+  );
+  assert.match(markup, /aria-label="Notifications, 2 unread"/);
+  assert.match(markup, /<span aria-hidden="true"[^>]*>2<\/span>/);
+});
 
 test("notification icons share the surrounding color and preserve status text", () => {
   const cases = [
