@@ -24,6 +24,9 @@ export function useCustomOrderMutation(customerId: string | undefined) {
       return result.order;
     },
     onSuccess: (order) => {
+      void cache.invalidateQueries({
+        queryKey: ["customer", "notifications", customerId],
+      });
       cache.setQueryData<CustomOrderList>(
         ["customer", "custom-orders", customerId],
         (previous) =>

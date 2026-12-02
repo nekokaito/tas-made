@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Mail, Phone } from "lucide-react";
+import NotificationHistory from "@/components/profile/NotificationHistory";
 import SignOut from "@/components/auth/sign-out";
 import CustomerPhoto from "@/components/auth/customer-photo";
 import { profileLinks } from "@/components/profile/data";
@@ -67,6 +68,7 @@ export default function CustomerProfile({ customer }: CustomerProfileProps) {
           </Link>
         ))}
       </div>
+      <NotificationHistory key={customer.id} customerId={customer.id} />
     </main>
   );
 }

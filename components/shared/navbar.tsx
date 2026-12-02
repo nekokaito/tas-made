@@ -2,7 +2,6 @@
 
 import {
   Menu,
-  Bell,
   ShoppingBag,
   Home,
   Heart,
@@ -16,6 +15,7 @@ import { motion } from "framer-motion";
 import { selectCartItemCount, useCartStore } from "@/lib/cart-store";
 import { useFavorites } from "@/hooks/useFavorites";
 import CustomerAvatar from "@/components/auth/customer-avatar";
+import NotificationBell from "@/components/shared/NotificationBell";
 import BagTrigger from "./bag-trigger";
 
 export default function Header() {
@@ -89,9 +89,7 @@ export default function Header() {
 
         {/* Right Icons */}
         <div className="flex items-center gap-4 md:gap-6">
-          <button className="">
-            <Bell className="w-6 h-6 text-foreground" />
-          </button>
+          <NotificationBell />
 
           <BagTrigger
             data-bag-target="desktop"

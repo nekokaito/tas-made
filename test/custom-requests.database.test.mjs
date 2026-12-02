@@ -187,14 +187,34 @@ test("custom requests enforce ownership, pending submission, admin review and cu
       ),
       { code: "40001" },
     );
-    assert.equal(
+    assert.deepEqual(
       (
         await db.query(
-          "select count(*)::int n from public.notifications where custom_order_id=$1",
+          "select title from public.notifications where custom_order_id=$1 order by title",
           [id],
         )
-      ).rows[0].n,
-      1,
+      ).rows.map((row) => row.title),
+      [
+        "Custom request pending",
+        "You accepted the quote",
+        "Your custom quote is ready",
+      ],
+    );
+    const history =
+      "select is_read from public.notifications where custom_order_id=$1";
+    const clear =
+      "update public.notifications set is_read=true where custom_order_id=$1 returning id";
+    assert.equal((await actor(other, history, [id])).rows.length, 0);
+    assert.equal((await actor(other, clear, [id])).rows.length, 0);
+    assert.equal((await actor(customer, clear, [id])).rows.length, 3);
+    assert.equal((await actor(customer, clear, [id])).rows.length, 0);
+    assert.deepEqual(
+      (await actor(customer, history, [id])).rows,
+      Array(3).fill({ is_read: true }),
+    );
+    await assert.rejects(
+      actor(customer, "update public.notifications set title='forged'"),
+      { code: "42501" },
     );
     const declined = randomUUID();
     await actor(customer, submit, [declined]);

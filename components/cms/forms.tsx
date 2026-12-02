@@ -544,6 +544,7 @@ export function CmsForm({
                   <>
                     <option value="merchant">Merchant</option>
                     <option value="business">Business</option>
+                    <option value="personal">Personal</option>
                   </>
                 )}
               </select>

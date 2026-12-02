@@ -422,14 +422,14 @@ test("quote issuance is atomic, pending-only, and not customer acceptance", asyn
     ).rows[0].status,
     "quoted",
   );
-  assert.equal(
+  assert.deepEqual(
     (
       await db.query(
-        "select count(*)::int n from public.notifications where custom_order_id=$1",
+        "select title from public.notifications where custom_order_id=$1 order by title",
         [request],
       )
-    ).rows[0].n,
-    1,
+    ).rows.map((row) => row.title),
+    ["Custom request pending", "Your custom quote is ready"],
   );
   await assert.rejects(
     actor(
@@ -455,14 +455,14 @@ test("custom rejection requires reason and sends one notification", async () => 
     "select public.cms_review_request($1,'rejected',null,'Cannot make this item')",
     [id],
   );
-  assert.equal(
+  assert.deepEqual(
     (
       await db.query(
-        "select count(*)::int n from public.notifications where custom_order_id=$1",
+        "select title from public.notifications where custom_order_id=$1 order by title",
         [id],
       )
-    ).rows[0].n,
-    1,
+    ).rows.map((row) => row.title),
+    ["Custom request pending", "Custom request rejected"],
   );
 });
 test("orders cannot complete without full verified payment", async () => {
@@ -518,14 +518,14 @@ test("verification rejects partial amounts and duplicate provider transactions",
     adminCall("select public.cms_review_payment($1,'verified','')", [second]),
     { code: "23505" },
   );
-  assert.equal(
+  assert.deepEqual(
     (
       await db.query(
-        "select count(*)::int n from public.notifications where payment_id=$1",
+        "select title from public.notifications where payment_id=$1 order by title",
         [retry],
       )
-    ).rows[0].n,
-    1,
+    ).rows.map((row) => row.title),
+    ["Payment pending review", "Payment verified"],
   );
   await assert.rejects(
     adminCall("select public.cms_review_payment($1,'verified','')", [retry]),
@@ -581,14 +581,14 @@ test("order failure requires a reason and releases recorded stock only once", as
       .rows[0].stock,
     start + 2,
   );
-  assert.equal(
+  assert.deepEqual(
     (
       await db.query(
-        "select count(*)::int n from public.notifications where order_id=$1",
+        "select title from public.notifications where order_id=$1 order by title",
         [id],
       )
-    ).rows[0].n,
-    1,
+    ).rows.map((row) => row.title),
+    ["Order not completed", "Order placed"],
   );
   await assert.rejects(
     db.query("delete from public.products where id=$1", [product]),
