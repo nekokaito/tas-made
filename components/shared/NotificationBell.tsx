@@ -9,6 +9,7 @@ import { useNotifications } from "@/hooks/useNotifications";
 import { authRequest } from "@/lib/auth/client";
 import { createClient } from "@/lib/supabase/client";
 import NotificationList from "@/components/shared/NotificationList";
+import NavbarTooltip from "@/components/shared/NavbarTooltip";
 
 export default function NotificationBell() {
   const session = useCustomerSession();
@@ -56,22 +57,24 @@ export default function NotificationBell() {
   const newest = query.data?.items[0];
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
-      <Popover.Trigger asChild>
-        <button
-          aria-label={`Notifications, ${count} unread`}
-          className="relative block"
-        >
-          <Bell className="h-6 w-6" />
-          {count > 0 && (
-            <span
-              aria-hidden="true"
-              className="absolute -right-3 -top-3 flex min-w-5 h-5 items-center justify-center rounded-full bg-accent px-1 text-xs font-bold text-primary-foreground"
-            >
-              {count}
-            </span>
-          )}
-        </button>
-      </Popover.Trigger>
+      <NavbarTooltip label="Notifications">
+        <Popover.Trigger asChild>
+          <button
+            aria-label={`Notifications, ${count} unread`}
+            className="relative block"
+          >
+            <Bell className="h-6 w-6" />
+            {count > 0 && (
+              <span
+                aria-hidden="true"
+                className="absolute -right-3 -top-3 flex min-w-5 h-5 items-center justify-center rounded-full bg-accent px-1 text-xs font-bold text-primary-foreground"
+              >
+                {count}
+              </span>
+            )}
+          </button>
+        </Popover.Trigger>
+      </NavbarTooltip>
       <Popover.Portal>
         <Popover.Content
           aria-label="Notifications"

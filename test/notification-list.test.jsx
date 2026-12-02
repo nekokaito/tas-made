@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { mock } from "bun:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import * as Tooltip from "@radix-ui/react-tooltip";
 import CustomRequestPage from "@/app/custom-order/[productCode]/page";
 import Header from "@/components/shared/navbar";
 import NotificationBell from "@/components/shared/NotificationBell";
@@ -42,7 +43,9 @@ test("the navbar bell labels the unread count once and renders it as a visual ba
   });
   const markup = renderToStaticMarkup(
     <QueryClientProvider client={cache}>
-      <NotificationBell />
+      <Tooltip.Provider>
+        <NotificationBell />
+      </Tooltip.Provider>
     </QueryClientProvider>,
   );
   assert.match(markup, /aria-label="Notifications, 2 unread"/);

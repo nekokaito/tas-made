@@ -9,10 +9,12 @@ import { useCustomerSession } from "@/hooks/useCustomerSession";
 
 interface CustomerAvatarProps {
   showNameTooltip?: boolean;
+  showTitle?: boolean;
 }
 
 export default function CustomerAvatar({
   showNameTooltip = false,
+  showTitle = true,
 }: CustomerAvatarProps) {
   const [failedImage, setFailedImage] = useState<string | null>(null);
   const { data, error } = useCustomerSession();
@@ -22,7 +24,9 @@ export default function CustomerAvatar({
     <span
       className="flex size-8 items-center justify-center overflow-hidden rounded-full"
       title={
-        showNameTooltip ? undefined : error?.message || name || "Your profile"
+        showTitle && !showNameTooltip
+          ? error?.message || name || "Your profile"
+          : undefined
       }
     >
       {image && image !== failedImage ? (

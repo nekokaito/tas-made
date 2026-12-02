@@ -5,6 +5,7 @@ import Image from "next/image";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { FaRegHandSpock } from "react-icons/fa6";
+import GraphPaperBackdrop from "@/components/home/GraphPaperBackdrop";
 import styles from "./welcome-crew.module.css";
 
 const crew = [
@@ -122,6 +123,7 @@ export default function WelcomeCrew() {
 
   return (
     <section ref={root} className={styles.section} aria-labelledby="crew-title">
+      <GraphPaperBackdrop variant="hero" />
       <div className={styles.stage}>
         <svg
           className={styles.thread}

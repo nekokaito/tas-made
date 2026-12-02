@@ -1,0 +1,159 @@
+.layer {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  max-width: 1500px;
+  margin-inline: auto;
+  overflow: clip;
+  pointer-events: none;
+}
+
+.paper {
+  position: absolute;
+  filter: drop-shadow(0 8px 13px #67485a1c);
+}
+
+.sheet {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background:
+    linear-gradient(
+      90deg,
+      transparent 21px,
+      #c97a9538 21px 22px,
+      transparent 22px
+    ),
+    repeating-linear-gradient(0deg, var(--grid) 0 1px, transparent 1px 17px),
+    repeating-linear-gradient(90deg, var(--grid) 0 1px, transparent 1px 17px),
+    var(--paper);
+  clip-path: polygon(
+    0 3%,
+    7% 1%,
+    15% 2%,
+    23% 0,
+    33% 2%,
+    45% 1%,
+    54% 2%,
+    63% 0,
+    72% 2%,
+    80% 1%,
+    92% 3%,
+    98% 2%,
+    100% 9%,
+    99% 22%,
+    100% 35%,
+    99% 52%,
+    100% 68%,
+    98% 82%,
+    100% 92%,
+    98% 97%,
+    91% 99%,
+    83% 97%,
+    76% 100%,
+    67% 98%,
+    59% 99%,
+    50% 97%,
+    41% 100%,
+    33% 98%,
+    24% 99%,
+    14% 97%,
+    7% 100%,
+    0 98%,
+    1% 86%,
+    0 72%,
+    1% 56%,
+    0 46%,
+    1% 30%,
+    0 17%
+  );
+  transform: rotate(var(--tilt));
+}
+
+.sheet::before {
+  position: absolute;
+  inset: 8% auto 8% 4px;
+  width: 13px;
+  background: radial-gradient(circle, #b47e9550 0 2px, transparent 3px) 0 0 /
+    13px 31px repeat-y;
+  content: "";
+}
+
+.hero .paper:nth-child(1) {
+  --paper: #edf5e7db;
+  --grid: #5c9b8633;
+  --tilt: -12deg;
+  inset: 20% auto auto 5%;
+  width: 31%;
+  height: 54%;
+}
+
+.hero .paper:nth-child(2) {
+  --paper: #fff9efd9;
+  --grid: #8faac338;
+  --tilt: -4deg;
+  inset: 13% auto auto 29%;
+  width: 42%;
+  height: 66%;
+}
+
+.hero .paper:nth-child(3) {
+  --paper: #faf1d9df;
+  --grid: #ae985833;
+  --tilt: 13deg;
+  inset: 19% 6% auto auto;
+  width: 30%;
+  height: 54%;
+}
+
+.reviews .paper:nth-child(1) {
+  --paper: #f7e6f1e8;
+  --grid: #a46b9a3d;
+  --tilt: -14deg;
+  inset: 28% auto auto 13%;
+  width: 34%;
+  height: 50%;
+}
+
+.reviews .paper:nth-child(2) {
+  --paper: #fffbf0f0;
+  --grid: #8faac343;
+  --tilt: -4deg;
+  inset: 18% auto auto 28%;
+  width: 44%;
+  height: 68%;
+}
+
+.reviews .paper:nth-child(3) {
+  --paper: #ebf2ecd9;
+  --grid: #6d9f943d;
+  --tilt: 12deg;
+  inset: 29% 13% auto auto;
+  width: 34%;
+  height: 50%;
+}
+
+@media (max-width: 600px) {
+  .hero .paper:nth-child(1),
+  .hero .paper:nth-child(3) {
+    top: 46%;
+    width: 49%;
+    height: 40%;
+  }
+
+  .hero .paper:nth-child(2) {
+    inset: 6% auto auto 10%;
+    width: 80%;
+    height: 58%;
+  }
+
+  .reviews .paper:nth-child(1),
+  .reviews .paper:nth-child(3) {
+    width: 48%;
+  }
+
+  .reviews .paper:nth-child(2) {
+    left: 10%;
+    width: 80%;
+  }
+}

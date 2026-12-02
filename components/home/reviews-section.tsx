@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import gsap from "gsap";
+import GraphPaperBackdrop from "@/components/home/GraphPaperBackdrop";
 import styles from "./reviews-section.module.css";
 
 const reviews = [
@@ -73,6 +74,7 @@ export default function ReviewsSection() {
       className={styles.section}
       aria-labelledby="reviews-title"
     >
+      <GraphPaperBackdrop variant="reviews" />
       <div className={styles.heading}>
         <h2 className="loubag-font" id="reviews-title">
           Love, in their words.

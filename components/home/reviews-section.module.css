@@ -1,4 +1,6 @@
 .section {
+  position: relative;
+  isolation: isolate;
   max-width: auto;
   margin: 76px auto 0;
   padding: 48px 24px 36px;
