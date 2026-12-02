@@ -13,6 +13,7 @@ import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
 import { selectCartItemCount, useCartStore } from "@/lib/cart-store";
 import { useFavorites } from "@/hooks/useFavorites";
+import { useCustomerSession } from "@/hooks/useCustomerSession";
 import CustomerAvatar from "@/components/auth/customer-avatar";
 import BagTrigger from "./bag-trigger";
 
@@ -20,6 +21,7 @@ export default function BottomNav() {
   const pathname = usePathname();
   const itemCount = useCartStore(selectCartItemCount);
   const favoriteCount = useFavorites().displayCount;
+  const { data: session } = useCustomerSession();
 
   const navItems = [
     { href: "/", icon: Home },
@@ -34,6 +36,7 @@ export default function BottomNav() {
     <nav className="fixed mx-3 bottom-3 left-0 right-0 md:hidden bg-[#ddd3eeda] border-t border-border rounded-4xl backdrop-blur-md">
       <div className="flex items-center justify-around py-4 relative">
         {navItems.map(({ href, icon: Icon }) => {
+          if (href === "/profile" && !session?.customer) return null;
           const active = pathname === href;
 
           const content = (

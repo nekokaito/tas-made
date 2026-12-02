@@ -1,0 +1,174 @@
+.stack {
+  --fan-gutter: 14px;
+  position: relative;
+  isolation: isolate;
+  margin-top: 2rem;
+}
+
+.fan {
+  position: absolute;
+  z-index: -1;
+  inset: -14px calc(-1 * var(--fan-gutter));
+  overflow: clip;
+  pointer-events: none;
+}
+
+.paper {
+  position: absolute;
+  top: var(--top, 9%);
+  width: min(46%, 305px);
+  height: var(--height, 78%);
+  border-radius: 5px 8px 4px 6px;
+  background:
+    repeating-linear-gradient(0deg, var(--grid) 0 1px, transparent 1px 16px),
+    repeating-linear-gradient(90deg, var(--grid) 0 1px, transparent 1px 16px),
+    var(--color);
+  box-shadow: 0 6px 16px #67485a24;
+  transform: rotate(var(--angle));
+}
+
+.paper:nth-child(odd) {
+  left: var(--side, 9px);
+}
+.paper:nth-child(even) {
+  right: var(--side, 9px);
+}
+
+.paper:nth-child(1) {
+  --angle: -12deg;
+  --color: #e9deee;
+  --grid: #9b71a536;
+}
+.paper:nth-child(2) {
+  --angle: 13deg;
+  --color: #f3e5d1;
+  --grid: #b89a6d45;
+}
+.paper:nth-child(3) {
+  --angle: -6deg;
+  --color: #f3dce6;
+  --grid: #ae789840;
+  --top: 20%;
+  --height: 68%;
+  --side: 11px;
+}
+.paper:nth-child(4) {
+  --angle: 7deg;
+  --color: #e1eddf;
+  --grid: #6d9c8a3a;
+  --top: 19%;
+  --height: 70%;
+  --side: 13px;
+}
+.paper:nth-child(5) {
+  --angle: -9deg;
+  --color: #f9f0e4;
+  --grid: #7ba5bb42;
+  --top: 31%;
+  --height: 65%;
+  --side: 24px;
+}
+.paper:nth-child(6) {
+  --angle: 10deg;
+  --color: #eee4f5;
+  --grid: #9273a840;
+  --top: 28%;
+  --height: 69%;
+  --side: 28px;
+}
+
+.sheet {
+  position: relative;
+  isolation: isolate;
+  padding: clamp(24px, 4vw, 38px) clamp(18px, 4vw, 40px) clamp(26px, 4vw, 40px)
+    clamp(42px, 5vw, 62px);
+  filter: drop-shadow(0 12px 20px #61364e22);
+}
+
+.sheet::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background:
+    linear-gradient(
+      90deg,
+      transparent 30px,
+      #d88ca076 30px 31px,
+      transparent 31px
+    ),
+    repeating-linear-gradient(0deg, #79a8be31 0 1px, transparent 1px 17px),
+    repeating-linear-gradient(90deg, #79a8be31 0 1px, transparent 1px 17px),
+    #fffaf1;
+  clip-path: polygon(
+    0 7px,
+    6% 4px,
+    13% 6px,
+    21% 2px,
+    30% 5px,
+    37% 0,
+    48% 4px,
+    58% 2px,
+    67% 4px,
+    76% 1px,
+    84% 6px,
+    94% 4px,
+    100% 10px,
+    100% calc(100% - 13px),
+    96% calc(100% - 5px),
+    88% calc(100% - 1px),
+    80% calc(100% - 6px),
+    72% 100%,
+    62% calc(100% - 3px),
+    53% calc(100% - 6px),
+    44% calc(100% - 2px),
+    35% calc(100% - 7px),
+    27% calc(100% - 2px),
+    17% 100%,
+    8% calc(100% - 4px),
+    0 calc(100% - 3px)
+  );
+  mask-image:
+    linear-gradient(#000 0 0),
+    radial-gradient(circle, #000 0 3px, transparent 4px);
+  mask-size:
+    100% 100%,
+    13px 42px;
+  mask-position:
+    0 0,
+    8px 15px;
+  mask-repeat: no-repeat, repeat-y;
+  mask-composite: exclude;
+  content: "";
+  pointer-events: none;
+}
+
+.sheet::after {
+  position: absolute;
+  z-index: -1;
+  top: -5px;
+  right: 10%;
+  width: 78px;
+  height: 20px;
+  background: #dfc4e4d9;
+  transform: rotate(6deg);
+  content: "";
+  pointer-events: none;
+}
+
+@media (min-width: 640px) {
+  .stack {
+    --fan-gutter: 30px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .stack {
+    --fan-gutter: clamp(52px, 8vw, 115px);
+  }
+}
+
+@media (min-width: 1200px) {
+  .fan {
+    overflow: visible;
+  }
+}

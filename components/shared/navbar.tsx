@@ -15,6 +15,7 @@ import { motion } from "framer-motion";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { selectCartItemCount, useCartStore } from "@/lib/cart-store";
 import { useFavorites } from "@/hooks/useFavorites";
+import { useCustomerSession } from "@/hooks/useCustomerSession";
 import CustomerAvatar from "@/components/auth/customer-avatar";
 import NotificationBell from "@/components/shared/NotificationBell";
 import NavbarTooltip from "@/components/shared/NavbarTooltip";
@@ -26,6 +27,7 @@ export default function Header() {
   const isProfile = pathname === "/profile";
   const itemCount = useCartStore(selectCartItemCount);
   const favoriteCount = useFavorites().displayCount;
+  const session = useCustomerSession();
 
   const navItems = [
     { href: "/", icon: Home, label: "Home" },
@@ -132,24 +134,32 @@ export default function Header() {
                 )}
               </Link>
             </NavbarTooltip>
-            <NavbarTooltip label="Profile">
-              <Link
-                href="/profile"
-                aria-label="Your profile"
-                aria-current={isProfile ? "page" : undefined}
-                className={`flex-col items-center gap-1 hidden md:flex ${styles.profileLink}`}
-              >
-                <span className={styles.profileAvatar}>
-                  <CustomerAvatar showTitle={false} />
-                  {isProfile && (
-                    <span
-                      className={styles.profileArrival}
-                      aria-hidden="true"
-                    />
-                  )}
-                </span>
-              </Link>
-            </NavbarTooltip>
+            {session.data?.customer ? (
+              <NavbarTooltip label="Profile">
+                <Link
+                  href="/profile"
+                  aria-label="Your profile"
+                  aria-current={isProfile ? "page" : undefined}
+                  className={`flex-col items-center gap-1 hidden md:flex ${styles.profileLink}`}
+                >
+                  <span className={styles.profileAvatar}>
+                    <CustomerAvatar showTitle={false} />
+                    {isProfile && (
+                      <span
+                        className={styles.profileArrival}
+                        aria-hidden="true"
+                      />
+                    )}
+                  </span>
+                </Link>
+              </NavbarTooltip>
+            ) : (
+              !session.isPending && (
+                <Link href="/login" className={styles.loginLink}>
+                  <span>Login</span>
+                </Link>
+              )
+            )}
           </div>
         </div>
       </header>

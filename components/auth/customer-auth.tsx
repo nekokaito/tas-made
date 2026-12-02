@@ -33,41 +33,67 @@ export default function CustomerAuth({
   const root = useRef<HTMLElement>(null);
   useEffect(() => {
     const media = gsap.matchMedia();
-    media.add("(prefers-reduced-motion: no-preference)", () => {
-      const context = gsap.context(() => {
-        const select = gsap.utils.selector(root);
-        const timeline = gsap.timeline({
-          defaults: { ease: "power2.out", duration: 0.75 },
-        });
-        timeline
-          .from(select('[data-auth="header"]'), { y: -12, autoAlpha: 0 })
-          .from(select('[data-auth="story"]'), { y: 24, autoAlpha: 0 }, "-=0.5")
-          .from(select('[data-auth="card"]'), { y: 30, autoAlpha: 0 }, "-=0.55")
-          .from(
-            select('[data-auth="bunny"]'),
-            { y: 18, scale: 0.95, autoAlpha: 0, duration: 0.9 },
-            "-=0.6",
-          );
-        gsap.to(select('[data-auth="bunny"]'), {
-          y: -8,
-          rotation: 3,
-          duration: 2.8,
-          repeat: -1,
-          yoyo: true,
-          ease: "sine.inOut",
-          delay: 1.5,
-        });
-        gsap.to(select('[data-auth="sparkle"]'), {
-          rotation: 15,
-          scale: 1.12,
-          duration: 2.2,
-          repeat: -1,
-          yoyo: true,
-          ease: "sine.inOut",
-        });
-      }, root);
-      return () => context.revert();
-    });
+    media.add(
+      {
+        motion: "(prefers-reduced-motion: no-preference)",
+        desktop: "(width > 800px)",
+      },
+      ({ conditions }) => {
+        if (!conditions?.motion) return;
+        const context = gsap.context(() => {
+          const select = gsap.utils.selector(root);
+          const timeline = gsap.timeline({
+            defaults: { ease: "power2.out", duration: 0.75 },
+          });
+          timeline.from(select('[data-auth="header"]'), {
+            y: -12,
+            autoAlpha: 0,
+          });
+          if (!conditions.desktop) {
+            timeline.from(
+              select('[data-auth="card"]'),
+              { y: 30, autoAlpha: 0 },
+              "-=0.55",
+            );
+            return;
+          }
+          timeline
+            .from(
+              select('[data-auth="story"]'),
+              { y: 24, autoAlpha: 0 },
+              "-=0.5",
+            )
+            .from(
+              select('[data-auth="card"]'),
+              { y: 30, autoAlpha: 0 },
+              "-=0.55",
+            )
+            .from(
+              select('[data-auth="bunny"]'),
+              { y: 18, scale: 0.95, autoAlpha: 0, duration: 0.9 },
+              "-=0.6",
+            );
+          gsap.to(select('[data-auth="bunny"]'), {
+            y: -8,
+            rotation: 3,
+            duration: 2.8,
+            repeat: -1,
+            yoyo: true,
+            ease: "sine.inOut",
+            delay: 1.5,
+          });
+          gsap.to(select('[data-auth="sparkle"]'), {
+            rotation: 15,
+            scale: 1.12,
+            duration: 2.2,
+            repeat: -1,
+            yoyo: true,
+            ease: "sine.inOut",
+          });
+        }, root);
+        return () => context.revert();
+      },
+    );
     return () => media.revert();
   }, [mode]);
   const [showPassword, setShowPassword] = useState(false);
@@ -108,10 +134,10 @@ export default function CustomerAuth({
           className={styles.story}
           aria-label="Made with a little love"
         >
-          <h1 className="loubag-font">
+          <h2 className="loubag-font">
             A little yarn.
             <br />A lot of <em>love.</em>
-          </h1>
+          </h2>
           <p>
             Little handmade things.
             <br />A place to call your own.
@@ -157,11 +183,11 @@ export default function CustomerAuth({
           {mutation.data?.confirmationRequired ? (
             <div className={styles.success} role="status">
               <MailCheck size={44} aria-hidden="true" />
-              <h2 id="auth-title" className="loubag-font">
+              <h1 id="auth-title" className="loubag-font">
                 A little hello
                 <br />
                 in your inbox.
-              </h2>
+              </h1>
               <p>
                 If your email can be registered, a confirmation link will arrive
                 shortly. Check your inbox and spam folder, then come back to log
@@ -180,9 +206,9 @@ export default function CustomerAuth({
                 <span className={styles.smallFlower}>
                   <Flower2 size={22} aria-hidden="true" />
                 </span>
-                <h2 id="auth-title" className="loubag-font">
+                <h1 id="auth-title" className="loubag-font">
                   {signup ? "Let's get cozy." : "Hello again, lovely."}
-                </h2>
+                </h1>
                 <p>
                   {signup
                     ? "Make a little space for all your favorites."

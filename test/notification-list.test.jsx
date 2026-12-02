@@ -5,6 +5,7 @@ import { mock } from "bun:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import CustomRequestPage from "@/app/custom-order/[productCode]/page";
+import BottomNav from "@/components/shared/bottom-nav";
 import Header from "@/components/shared/navbar";
 import NotificationBell from "@/components/shared/NotificationBell";
 import NotificationList from "@/components/shared/NotificationList";
@@ -17,6 +18,9 @@ mock.module("next/navigation", () => ({
 
 test("the navbar identifies Profile as the current page when entered", () => {
   const cache = new QueryClient();
+  cache.setQueryData(["customer", "session"], {
+    customer: { id: "customer-1" },
+  });
   const renderHeader = () =>
     renderToStaticMarkup(
       <QueryClientProvider client={cache}>
@@ -29,6 +33,31 @@ test("the navbar identifies Profile as the current page when entered", () => {
   assert.doesNotMatch(renderHeader(), currentProfile);
   usePathname.mockReturnValueOnce("/profile");
   assert.match(renderHeader(), currentProfile);
+});
+
+test("the header offers login to guests and the mobile bar reserves Profile for customers", () => {
+  const cache = new QueryClient();
+  const render = (Component) =>
+    renderToStaticMarkup(
+      <QueryClientProvider client={cache}>
+        <Component />
+      </QueryClientProvider>,
+    );
+  const profileLink = /<a\b[^>]*href="\/profile"/;
+  const loginLink = /<a\b[^>]*href="\/login"[^>]*><span>Login<\/span><\/a>/;
+
+  assert.doesNotMatch(render(Header), loginLink);
+  cache.setQueryData(["customer", "session"], null);
+  assert.match(render(Header), loginLink);
+  assert.doesNotMatch(render(Header), profileLink);
+  assert.doesNotMatch(render(BottomNav), profileLink);
+
+  cache.setQueryData(["customer", "session"], {
+    customer: { id: "customer-1" },
+  });
+  assert.doesNotMatch(render(Header), loginLink);
+  assert.match(render(Header), profileLink);
+  assert.match(render(BottomNav), profileLink);
 });
 
 test("the navbar bell labels the unread count once and renders it as a visual badge", () => {

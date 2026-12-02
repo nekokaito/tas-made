@@ -1,3 +1,72 @@
+.loginLink {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  min-width: 90px;
+  min-height: 32px;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 0 16px;
+  border: 1px dashed #bd8ab5;
+  border-radius: 999px;
+  background: #f4e8f3;
+  color: #743954;
+  font-family: var(--font-loubag), system-ui, sans-serif;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.loginLink::before {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    transparent 27%,
+    #fff8 50%,
+    transparent 73%
+  );
+  transform: translateX(-110%);
+  content: "";
+  pointer-events: none;
+}
+
+.loginLink > * {
+  position: relative;
+}
+
+.loginLink:hover {
+  background: #efdded;
+}
+
+@media (min-width: 48rem) {
+  .loginLink {
+    min-width: 96px;
+    min-height: 40px;
+  }
+}
+
+.loginLink:focus-visible {
+  outline: 2px solid #61364e;
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .loginLink::before {
+    animation: login-shine 2s ease-out 500ms 2;
+  }
+}
+
+@keyframes login-shine {
+  0% {
+    transform: translateX(-110%);
+  }
+  72%,
+  100% {
+    transform: translateX(110%);
+  }
+}
+
 .profileAvatar {
   position: relative;
   display: block;

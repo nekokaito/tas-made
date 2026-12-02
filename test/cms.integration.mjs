@@ -343,6 +343,13 @@ try {
   assert.equal(result.status, 200);
   const customerCookie = cookie;
   assert.equal((await request("/api/auth/session")).status, 200);
+  const customerProfile = await request("/profile");
+  assert.equal(customerProfile.status, 200);
+  const profileMarkup = await customerProfile.text();
+  assert.match(profileMarkup, /<section[^>]*aria-label="Your profile"/);
+  assert.match(profileMarkup, /Your account/);
+  assert.match(profileMarkup, /Save photo/);
+  assert.match(profileMarkup, /Sign out/);
   for (const view of ["unread", "history"]) {
     const notices = await request(`/api/auth/notifications?view=${view}`);
     assert.equal(notices.status, 200);

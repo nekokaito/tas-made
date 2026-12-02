@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Mail, Phone } from "lucide-react";
+import AccountPaper from "@/components/profile/AccountPaper";
 import NotificationHistory from "@/components/profile/NotificationHistory";
 import SignOut from "@/components/auth/sign-out";
 import CustomerPhoto from "@/components/auth/customer-photo";
@@ -18,10 +19,7 @@ export default function CustomerProfile({ customer }: CustomerProfileProps) {
       <p className="mt-4 text-sm leading-7 text-[#95778c]">
         A cozy home for you and your handmade favorites.
       </p>
-      <section
-        aria-label="Your profile"
-        className="mt-8 rounded-[2rem] border border-[#e8dce5] bg-white/80 p-6 sm:p-9"
-      >
+      <AccountPaper>
         <CustomerPhoto imageUrl={customer.image_url} name={customer.name} />
         <div className="flex flex-wrap items-center justify-between gap-5">
           <div className="min-w-0">
@@ -52,7 +50,7 @@ export default function CustomerProfile({ customer }: CustomerProfileProps) {
             <dd className="text-sm">{customer.phone || "Not added"}</dd>
           </div>
         </dl>
-      </section>
+      </AccountPaper>
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
         {profileLinks.map(({ href, icon: Icon, title, text }) => (
           <Link
