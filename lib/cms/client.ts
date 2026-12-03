@@ -9,6 +9,17 @@ export type CmsList = {
   pageSize: number;
 };
 export type CmsDetail = { record: CmsRow; related?: Record<string, Json> };
+
+export function requestProductCode(
+  row: CmsRow,
+  reference = row.reference_product,
+): Json | undefined {
+  if (row.is_product_request !== true) return row.product_code;
+  if (reference && typeof reference === "object" && !Array.isArray(reference))
+    return reference.product_code;
+  return undefined;
+}
+
 export class ApiError extends Error {
   constructor(
     public status: number,

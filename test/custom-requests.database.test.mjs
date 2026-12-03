@@ -4,6 +4,80 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { createDatabase } from "./cms-db.mjs";
 
+test("product requests are customer-owned, limited to zero stock and share the quote-to-bag flow", async () => {
+  const db = await createDatabase();
+  const [admin, customer, other, soldOut, inStock, archived] =
+    Array.from({ length: 6 }, () => randomUUID());
+  const actor = (id, sql, values = []) => db.transaction(async (tx) => {
+    await tx.exec(id ? "set local role authenticated" : "set local role anon");
+    if (id) await tx.query("select set_config('request.jwt.claim.sub',$1,true)", [id]);
+    return tx.query(sql, values);
+  });
+  const request = (id, product) => actor(
+    id, "select public.customer_request_product($1) as id", [product],
+  ).then(({ rows }) => rows[0].id);
+
+  try {
+    await db.query(
+      "insert into auth.users(id,email) values($1,'admin@products.invalid'),($2,'owner@products.invalid'),($3,'other@products.invalid')",
+      [admin, customer, other],
+    );
+    await db.query("insert into public.admins(id,name,email) values($1,'Admin','')", [admin]);
+    await db.query(
+      "insert into public.users(id,name,email) values($1,'Owner',''),($2,'Other','')",
+      [customer, other],
+    );
+    await db.query(
+      `with category as (insert into public.categories(name,slug) values('Cats','cats') returning id)
+       insert into public.products(id,category_id,created_by,name,slug,stock,price,is_active,image_url,image_public_id)
+       select item.id, category.id, $4, item.name, item.slug, item.stock, 450, item.active,
+         'https://example.invalid/' || item.slug || '.png', item.slug
+       from category cross join (values ($1::uuid,'Cat','cat',0,true),
+         ($2::uuid,'Dog','dog',2,true), ($3::uuid,'Owl','owl',0,false))
+       as item(id,name,slug,stock,active)`,
+      [soldOut, inStock, archived, admin],
+    );
+
+    await assert.rejects(request(null, soldOut), { code: "42501" });
+    await assert.rejects(request(admin, soldOut), { code: "42501" });
+    await assert.rejects(request(customer, archived), { code: "P0002" });
+    await assert.rejects(request(customer, inStock), { code: "P0001" });
+    await assert.rejects(request(customer, randomUUID()), { code: "P0002" });
+    assert.deepEqual((await actor(null, "select stock from public.products where id=$1", [soldOut])).rows, [{ stock: 0 }]);
+
+    const [id, duplicate] = await Promise.all([
+      request(customer, soldOut), request(customer, soldOut),
+    ]);
+    assert.equal(duplicate, id);
+    const row = (await actor(customer,
+      "select title,status,is_product_request,reference_product_id,reference_image_public_id from public.custom_orders where id=$1", [id],
+    )).rows[0];
+    assert.deepEqual(row, {
+      title: "Cat", status: "pending", is_product_request: true,
+      reference_product_id: soldOut, reference_image_public_id: null,
+    });
+    assert.deepEqual((await actor(other, "select id from public.custom_orders where id=$1", [id])).rows, []);
+    assert.notEqual(await request(other, soldOut), id);
+    assert.equal((await actor(customer, "select id from public.notifications where custom_order_id=$1", [id])).rows.length, 1);
+
+    const cart = async () => (await db.query(
+      "select quantity from public.cart_items where custom_order_id=$1", [id],
+    )).rows;
+    await actor(admin, "select public.cms_review_request($1,'quoted',450,'Can make again')", [id]);
+    assert.deepEqual(await cart(), []);
+    await actor(customer, "select public.customer_review_quote($1,'accepted')", [id]);
+    await actor(customer, "select public.customer_review_quote($1,'accepted')", [id]);
+    assert.deepEqual(await cart(), [{ quantity: 1 }]);
+    assert.equal(await request(customer, soldOut), id);
+    assert.deepEqual((await actor(null, "select stock from public.products where id=$1", [soldOut])).rows, [{ stock: 0 }]);
+
+    await actor(admin, "select public.cms_block_customer($1,true,'Fixture block')", [customer]);
+    await assert.rejects(request(customer, soldOut), { code: "42501" });
+  } finally {
+    await db.close();
+  }
+});
+
 test("notification migrations deliver existing and new custom request notices only to their owner", async () => {
   const db = await createDatabase({
     through: "20261130100000_custom_request_picture_required.sql",

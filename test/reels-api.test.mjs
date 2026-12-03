@@ -12,8 +12,8 @@ const query = {
     calls.push(["eq", ...args]);
     return query;
   },
-  order: (column) => {
-    calls.push(["order", column]);
+  order: (...args) => {
+    calls.push(["order", ...args]);
     return query;
   },
   range: async () => result,
@@ -77,7 +77,6 @@ const origin = "http://localhost";
 const input = {
   instagram_url: "https://instagram.com/tas.made/reel/Cat?igsh=123",
   product_id: null,
-  display_order: 2,
   is_published: true,
 };
 function send(handler, method, { item, body, source = origin } = {}) {
@@ -112,10 +111,6 @@ test("CMS requires an admin session and same-origin writes", async () => {
 
 test("CMS validates and canonicalizes writes and handles duplicates and missing reels", async () => {
   expect(
-    (await send(POST, "POST", { body: { ...input, display_order: -1 } }))
-      .status,
-  ).toBe(400);
-  expect(
     (
       await send(POST, "POST", {
         body: { ...input, instagram_url: "https://other.test/reel/Cat/" },
@@ -132,11 +127,12 @@ test("CMS validates and canonicalizes writes and handles duplicates and missing 
     (
       await send(PATCH, "PATCH", {
         item: id,
-        body: { ...input, is_published: false },
+        body: { ...input, is_published: false, display_order: 3 },
       })
     ).status,
   ).toBe(200);
   expect(writes[1][1].is_published).toBe(false);
+  expect(writes[1][1]).not.toHaveProperty("display_order");
   result = { data: null, error: { code: "23505", message: "duplicate" } };
   const duplicate = await send(POST, "POST", { body: input });
   expect(duplicate.status).toBe(409);
@@ -147,7 +143,7 @@ test("CMS validates and canonicalizes writes and handles duplicates and missing 
   expect((await send(DELETE, "DELETE", { item: id })).status).toBe(404);
 });
 
-test("the storefront fetches only URLs and IDs for published reels in display order", async () => {
+test("the storefront fetches only URLs and IDs for published reels, newest first", async () => {
   const url = "https://www.instagram.com/reel/Cat/";
   result = {
     data: [{ id, instagram_url: url }],
@@ -157,8 +153,18 @@ test("the storefront fetches only URLs and IDs for published reels in display or
   expect(calls).toEqual([
     ["select", "id,instagram_url"],
     ["eq", "is_published", true],
-    ["order", "display_order"],
-    ["order", "created_at"],
+    ["order", "created_at", { ascending: false }],
+    ["order", "id"],
+  ]);
+});
+
+test("the CMS lists reels newest first", async () => {
+  result = { data: [], error: null };
+  expect((await send(GET, "GET")).status).toBe(200);
+  expect(calls.filter(([method]) => method === "order")).toEqual([
+    ["order", "created_at", { ascending: false }],
+    ["order", "id"],
+    ["order", "name"],
     ["order", "id"],
   ]);
 });

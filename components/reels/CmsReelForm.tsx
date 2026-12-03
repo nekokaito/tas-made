@@ -32,7 +32,6 @@ export default function CmsReelForm({
         body: JSON.stringify({
           instagram_url: url,
           product_id: values.get("product_id") || null,
-          display_order: Number(values.get("display_order")),
           is_published: values.has("is_published"),
         }),
       }),
@@ -110,22 +109,6 @@ export default function CmsReelForm({
             </option>
           ))}
         </select>
-      </label>
-      <label className="block space-y-1 text-sm font-medium">
-        <span>Display order</span>
-        <Input
-          type="number"
-          name="display_order"
-          required
-          min={0}
-          max={2147483647}
-          step={1}
-          defaultValue={reel?.display_order ?? 0}
-          disabled={save.isPending}
-        />
-        <span className="block font-normal text-muted-foreground">
-          Lower numbers appear first.
-        </span>
       </label>
       <label className="flex items-center gap-2 text-sm font-medium">
         <input

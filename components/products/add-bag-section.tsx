@@ -7,6 +7,10 @@ import { useCartStore } from "@/lib/cart-store";
 import { useFavorites } from "@/hooks/useFavorites";
 import { useFavoriteArrivals } from "@/lib/favorite-arrival-store";
 import type { Product } from "@/types/product";
+import ProductRequestAction from "./ProductRequestAction";
+
+const actionClass =
+  "bg-accent text-primary-foreground rounded-full py-4 md:py-5 font-semibold text-lg md:text-xl flex items-center justify-center gap-2 hover:opacity-90 transition-opacity disabled:opacity-50";
 
 type IconFlight = {
   id: number;
@@ -120,23 +124,25 @@ export default function AddToBagSection({ product }: { product: Product }) {
         />
       </button>
 
-      <button
-        type="button"
-        disabled={outOfStock || atStockLimit}
-        onClick={handleAddToBag}
-        className="flex-1 bg-accent text-primary-foreground rounded-full py-4 md:py-5 font-semibold text-lg md:text-xl flex items-center justify-center gap-2 hover:opacity-90 transition-opacity disabled:opacity-50"
-      >
-        <span>
-          {outOfStock
-            ? "Out of stock"
-            : atStockLimit
+      {outOfStock ? (
+        <ProductRequestAction productId={product.id} className={actionClass} />
+      ) : (
+        <button
+          type="button"
+          disabled={atStockLimit}
+          onClick={handleAddToBag}
+          className={`flex-1 ${actionClass}`}
+        >
+          <span>
+            {atStockLimit
               ? "All available stock in bag"
               : added
                 ? "Added to bag · Add another"
                 : "Add to bag"}
-        </span>
-        <ShoppingBag className="w-5 h-5 md:w-6 md:h-6" />
-      </button>
+          </span>
+          <ShoppingBag className="w-5 h-5 md:w-6 md:h-6" />
+        </button>
+      )}
       <span className="sr-only" role="status">
         {statusMessage}
       </span>

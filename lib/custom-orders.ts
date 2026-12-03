@@ -8,6 +8,7 @@ export type CustomOrder = Pick<
   | "title"
   | "description"
   | "reference_product_id"
+  | "is_product_request"
   | "quoted_price"
   | "admin_note"
   | "created_at"
@@ -33,10 +34,10 @@ export function customOrderHref(productCode: string): string {
 
 export async function customRequestApi<T>(
   options: RequestInit = {},
-  productCode?: string,
+  filters?: Record<string, string>,
 ): Promise<T> {
-  const url = productCode
-    ? `/api/custom-orders?request=${encodeURIComponent(productCode)}`
+  const url = filters
+    ? `/api/custom-orders?${new URLSearchParams(filters)}`
     : "/api/custom-orders";
   const response = await fetch(url, {
     ...options,

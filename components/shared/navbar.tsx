@@ -7,7 +7,6 @@ import {
   Heart,
   PackageSearch,
   Scissors,
-  Video,
 } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
@@ -20,6 +19,7 @@ import { useCustomerSession } from "@/hooks/useCustomerSession";
 import CustomerAvatar from "@/components/auth/customer-avatar";
 import NotificationBell from "@/components/shared/NotificationBell";
 import NavbarTooltip from "@/components/shared/NavbarTooltip";
+import CircleFadingPlay from "@/components/ui/CircleFadingPlay";
 import BagTrigger from "./bag-trigger";
 import styles from "./navbar.module.css";
 
@@ -34,12 +34,12 @@ export default function Header() {
     { href: "/", icon: Home, label: "Home" },
     { href: "/products", icon: PackageSearch, label: "Products" },
     { href: "/custom-order", icon: Scissors, label: "Custom orders" },
-    { href: "/reels", icon: Video, label: "Reels" },
+    { href: "/reels", icon: CircleFadingPlay, label: "Reels" },
   ];
 
   return (
     <Tooltip.Provider delayDuration={200}>
-      <header className="bg-primary">
+      <header className="bg-primary" data-sound-nav>
         <div className="flex items-center justify-between px-4 md:px-8 py-4 md:py-6">
           {/* Menu Icon - Mobile Only */}
           <NavbarTooltip label="Menu">
@@ -68,7 +68,6 @@ export default function Header() {
                 <NavbarTooltip key={href} label={label}>
                   <Link
                     href={href}
-                    prefetch={href === "/reels" ? false : undefined}
                     aria-label={label}
                     className="relative flex-col items-center gap-1 hidden md:flex"
                   >

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { ReferencePhoto } from "@/components/shared/reference-photo";
-import { display, type CmsRow } from "@/lib/cms/client";
+import { display, requestProductCode, type CmsRow } from "@/lib/cms/client";
+import CustomRequestThumbnail from "./CustomRequestThumbnail";
 import { RequestCustomer } from "./request-customer";
 import { CustomRequestStatus } from "./custom-request-status";
 
@@ -22,25 +22,17 @@ export function CustomRequestCards({
           className="min-w-0 space-y-4 rounded-2xl border bg-white p-4 shadow-sm"
         >
           <div className="flex min-w-0 items-start gap-3">
-            {row.reference_image_public_id ? (
-              <ReferencePhoto
-                src={`/api/cms/reference/${row.id}?size=thumbnail`}
-                fullSizeSrc={`/api/cms/reference/${row.id}?size=original`}
-                alt="Customer reference"
-                className="size-20 shrink-0 bg-muted"
-              />
-            ) : (
-              <span className="flex size-20 shrink-0 items-center justify-center rounded-lg bg-muted text-xs text-muted-foreground">
-                No image
-              </span>
-            )}
+            <CustomRequestThumbnail row={row} size={80} className="size-20 shrink-0" />
             <div className="min-w-0 flex-1 space-y-1">
               <p className="break-all font-mono text-xs text-muted-foreground">
-                {display(row.product_code)}
+                {display(requestProductCode(row))}
               </p>
               <h2 className="text-base font-semibold [overflow-wrap:anywhere]">
                 {display(row.title)}
               </h2>
+              {row.is_product_request === true && (
+                <p className="text-xs text-muted-foreground">Product request</p>
+              )}
               <CustomRequestStatus status={row.status} />
             </div>
           </div>

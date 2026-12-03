@@ -142,11 +142,11 @@ const stub = createServer(async (req, res) => {
       !url.searchParams
         .get("select")
         ?.includes(
-          "customRequest:custom_orders!notifications_custom_order_id_fkey(title,product_code)",
+          "customRequest:custom_orders!notifications_custom_order_id_fkey(title,product_code,is_product_request,referenceProduct:products!custom_orders_reference_product_id_fkey(product_code))",
         )
     )
       return json({ code: "PGRST200" }, 400);
-    res.setHeader("Content-Range", "0-0/1");
+    res.setHeader("Content-Range", "0-1/2");
     return json([
       {
         id: "test-notice",
@@ -154,7 +154,25 @@ const stub = createServer(async (req, res) => {
         message: "We cannot make this design.",
         is_read: false,
         created_at: "2026-12-02T09:00:00Z",
-        customRequest: { title: "Crochet cat", product_code: "TAS-CS002" },
+        customRequest: {
+          title: "Crochet cat",
+          product_code: "TAS-CS002",
+          is_product_request: false,
+          referenceProduct: null,
+        },
+      },
+      {
+        id: "quote-notice",
+        title: "Your custom quote is ready",
+        message: "Review the proposed price.",
+        is_read: false,
+        created_at: "2026-12-02T08:00:00Z",
+        customRequest: {
+          title: "Crochet bunny",
+          product_code: "TAS-CS005",
+          is_product_request: true,
+          referenceProduct: { product_code: "TAS-PR004" },
+        },
       },
     ]);
   }
@@ -358,6 +376,14 @@ try {
     assert.deepEqual(page.items[0].customRequest, {
       title: "Crochet cat",
       product_code: "TAS-CS002",
+      is_product_request: false,
+      referenceProduct: null,
+    });
+    assert.deepEqual(page.items[1].customRequest, {
+      title: "Crochet bunny",
+      product_code: "TAS-CS005",
+      is_product_request: true,
+      referenceProduct: { product_code: "TAS-PR004" },
     });
   }
   const linkedRequest = await request("/api/custom-orders?request=TAS-CS002");

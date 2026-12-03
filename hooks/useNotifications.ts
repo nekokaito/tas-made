@@ -3,14 +3,21 @@ import { useQuery } from "@tanstack/react-query";
 import { authRequest } from "@/lib/auth/client";
 import type { Database } from "@/types/database";
 
+type NoticeRequest = Pick<
+  Database["public"]["Tables"]["custom_orders"]["Row"],
+  "title" | "product_code" | "is_product_request"
+> & {
+  referenceProduct: Pick<
+    Database["public"]["Tables"]["products"]["Row"],
+    "product_code"
+  > | null;
+};
+
 export type Notice = Pick<
   Database["public"]["Tables"]["notifications"]["Row"],
   "id" | "title" | "message" | "created_at" | "is_read"
 > & {
-  customRequest: Pick<
-    Database["public"]["Tables"]["custom_orders"]["Row"],
-    "title" | "product_code"
-  > | null;
+  customRequest: NoticeRequest | null;
 };
 interface NotificationPage {
   customerId: string;

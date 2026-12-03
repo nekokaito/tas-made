@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { gsap } from "gsap";
+import { playSoundEffect } from "@/lib/sound-effects";
 import styles from "@/components/custom-order/custom-order.module.css";
 
 interface NotebookOpeningProps {
@@ -11,16 +12,30 @@ interface NotebookOpeningProps {
 export default function NotebookOpening({ children }: NotebookOpeningProps) {
   const notebookRef = useRef<HTMLDivElement>(null);
   const coverRef = useRef<HTMLDivElement>(null);
+  const playedOpening = useRef(false);
 
   useLayoutEffect(() => {
     const notebook = notebookRef.current;
     const cover = coverRef.current;
     if (!notebook || !cover) return;
 
+    const playOpening = () => {
+      if (playedOpening.current) return;
+      playedOpening.current = true;
+      void playSoundEffect("paper");
+    };
+
     const media = gsap.matchMedia();
     media.add(
-      "(prefers-reduced-motion: no-preference)",
-      () => {
+      {
+        motion: "(prefers-reduced-motion: no-preference)",
+        reducedMotion: "(prefers-reduced-motion: reduce)",
+      },
+      ({ conditions }) => {
+        if (conditions?.reducedMotion) {
+          playOpening();
+          return;
+        }
         const stacked = window.matchMedia("(max-width: 860px)").matches;
         const closedCover = stacked ? { rotationX: 0 } : { rotationY: 0 };
         const openCover = stacked
@@ -51,6 +66,7 @@ export default function NotebookOpening({ children }: NotebookOpeningProps) {
             { ...openCover, duration: 0.82, ease: "power2.inOut" },
             0.12,
           )
+          .call(playOpening, [], 0.12)
           .call(revealPages)
           .set(cover, { clearProps: "all" })
           .set(notebook, { clearProps: "transform,opacity" })

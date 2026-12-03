@@ -7,6 +7,15 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        source: "/sounds/:file([a-z]+\\.[0-9a-f]{12}\\.mp3)",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=31536000, immutable",
+          },
+        ],
+      },
+      {
         source: "/honey_jam.mp3",
         headers: [
           {

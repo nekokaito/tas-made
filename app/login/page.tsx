@@ -7,10 +7,16 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 interface LoginPageProps {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; next?: string }>;
 }
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {
-  const { error } = await searchParams;
-  return <CustomerAuth mode="login" initialError={loginMessage(error)} />;
+  const { error, next } = await searchParams;
+  return (
+    <CustomerAuth
+      mode="login"
+      initialError={loginMessage(error)}
+      successPath={next === "checkout" ? "/checkout" : "/profile"}
+    />
+  );
 }

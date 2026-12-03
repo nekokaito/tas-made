@@ -30,6 +30,14 @@
   background: #ecd9eb;
 }
 
+.controlPlaceholder {
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid var(--reel-mauve);
+  border-radius: 50%;
+  background: #f0e3f0;
+}
+
 .rail {
   height: max(19rem, calc(100svh - 11rem));
   overflow-y: auto;
@@ -132,10 +140,14 @@
   color: white;
 }
 
+.videoOnly.reelPlaceholder,
+.skeleton {
+  background-color: #ecdfed;
+}
+
 .skeleton {
   position: absolute;
   inset: 0;
-  background-color: #ecdfed;
 }
 
 .unavailable {

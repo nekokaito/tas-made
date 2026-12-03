@@ -4,6 +4,7 @@ import { Writable } from "node:stream";
 mock.module("server-only", () => ({}));
 const customerId = "00000000-0000-4000-8000-000000000001";
 const requestId = "00000000-0000-4000-8000-000000000002";
+const productId = "00000000-0000-4000-8000-000000000003";
 let access,
   rows,
   calls,
@@ -25,6 +26,7 @@ const base = {
   title: "Custom cat",
   description: "A blue crochet cat",
   reference_product_id: null,
+  is_product_request: false,
   quoted_price: null,
   admin_note: null,
   created_at: new Date().toISOString(),
@@ -35,13 +37,14 @@ const base = {
 const client = {
   from(table) {
     const filters = [];
+    const matches = (row) => filters.every(([key, value]) =>
+      Array.isArray(value) ? value.includes(row[key]) : row[key] === value,
+    );
     const result = () => ({
       data:
         table === "users"
           ? { id: customerId }
-          : (rows.find((row) =>
-              filters.every(([key, value]) => row[key] === value),
-            ) ?? null),
+          : (rows.find(matches) ?? null),
       error: queryError,
     });
     const query = {
@@ -50,12 +53,16 @@ const client = {
         filters.push([key, value]);
         return query;
       },
+      in: (key, values) => {
+        filters.push([key, values]);
+        return query;
+      },
       order: () => query,
       maybeSingle: async () => result(),
       single: async () => result(),
       range: async (start, end) => ({
         data: rows
-          .filter((row) => filters.every(([key, value]) => row[key] === value))
+          .filter(matches)
           .slice(start, end + 1),
         error: queryError,
       }),
@@ -71,12 +78,19 @@ const client = {
           id: args.p_id,
           reference_image_public_id: args.p_image_public_id,
         });
-      else
+      else if (name === "customer_request_product") {
+        rows.push({
+          ...base,
+          title: "Crochet cat",
+          reference_product_id: args.p_product_id,
+          is_product_request: true,
+        });
+      } else
         rows = rows.map((row) =>
           row.id === args.p_id ? { ...row, status: args.p_status } : row,
         );
     }
-    return { data: args.p_id, error: rpcError };
+    return { data: name === "customer_request_product" ? requestId : args.p_id, error: rpcError };
   },
 };
 mock.module("../lib/auth/customer", () => ({
@@ -161,6 +175,49 @@ const decision = (input) =>
     headers: { Origin: "http://localhost", "Content-Type": "application/json" },
     body: JSON.stringify(input),
   });
+
+const requestProduct = (body, origin = "http://localhost") =>
+  new Request("http://localhost/api/custom-orders", {
+    method: "POST",
+    headers: { Origin: origin, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+
+test("customers can request an out-of-stock product without sending a picture or price", async () => {
+  expect((await POST(requestProduct({ productId }, "https://other.test"))).status).toBe(403);
+  expect((await POST(requestProduct({ productId: "invalid" }))).status).toBe(400);
+  expect((await POST(requestProduct({ productId, price: 1 }))).status).toBe(400);
+  access = 401;
+  expect((await POST(requestProduct({ productId }))).status).toBe(401);
+  expect(calls).toEqual([]);
+
+  access = 200;
+  const submitted = await POST(requestProduct({ productId }));
+  expect(submitted.status).toBe(200);
+  expect(await submitted.json()).toMatchObject({
+    customerId,
+    order: { reference_product_id: productId, is_product_request: true, hasImage: false },
+  });
+  expect(calls).toEqual([
+    { name: "customer_request_product", args: { p_product_id: productId } },
+  ]);
+  expect(uploads).toEqual([]);
+
+  rows.push(
+    { ...base, reference_product_id: productId, user_id: "other", is_product_request: true },
+    { ...base, reference_product_id: productId, status: "rejected", is_product_request: true },
+    { ...base, reference_product_id: productId },
+  );
+  const existing = await GET(new Request(`http://localhost/api/custom-orders?product=${productId}`));
+  expect((await existing.json()).orders).toEqual([
+    expect.objectContaining({ is_product_request: true, status: "pending" }),
+  ]);
+
+  rpcError = { code: "P0001" };
+  const restocked = await POST(requestProduct({ productId }));
+  expect(restocked.status).toBe(409);
+  expect((await restocked.json()).error).toContain("back in stock");
+});
 beforeEach(() => {
   access = 200;
   rows = [];

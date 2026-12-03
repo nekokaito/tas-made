@@ -26,6 +26,7 @@ const client = {
   from(table) {
     expect(["custom_orders", "users", "products"]).toContain(table);
     let start, end;
+    let kind;
     const query = {
       select: (columns) => {
         selections.push({ table, columns });
@@ -41,6 +42,11 @@ const client = {
         error: table === "users" ? customerError : null,
       }),
       order: () => query,
+      filter: (column, operator, value) => {
+        expect([column, operator]).toEqual(["is_product_request", "eq"]);
+        kind = value;
+        return query;
+      },
       or: (value) => {
         search = value;
         return query;
@@ -51,15 +57,19 @@ const client = {
         ranges.push([from, to]);
         return query;
       },
-      then: (resolve, reject) =>
-        Promise.resolve({
-          data: rows.slice(start, end + 1),
-          count: rows.length,
+      then: (resolve, reject) => {
+        const filtered = kind === undefined
+          ? rows
+          : rows.filter((row) => row.is_product_request === kind);
+        return Promise.resolve({
+          data: filtered.slice(start, end + 1),
+          count: filtered.length,
           error:
             databaseError && start > 0
               ? { code: "40001", message: "Local failure" }
               : null,
-        }).then(resolve, reject),
+        }).then(resolve, reject);
+      },
     };
     return query;
   },
@@ -81,7 +91,12 @@ beforeEach(() => {
   databaseError = false;
   selections = [];
   customerError = null;
-  referenceProduct = { name: "Crochet bunny", image_url: "/bunny.png" };
+  referenceProduct = {
+    id: "00000000-0000-4000-8000-000000000003",
+    product_code: "TAS-PR004",
+    name: "Crochet bunny",
+    image_url: "/bunny.png",
+  };
   productError = null;
 });
 
@@ -102,7 +117,7 @@ test("CMS custom requests return every database batch and allow product ID searc
   ]);
   expect(search).toContain("product_code.ilike.%TAS-CS001%");
   expect(selections[0].columns).toBe(
-    "*,customer:users!custom_orders_user_id_fkey(id,name,email,phone,image_url)",
+    "*,customer:users!custom_orders_user_id_fkey(id,name,email,phone,image_url),reference_product:products!custom_orders_reference_product_id_fkey(product_code,name,image_url)",
   );
   expect(result.rows[0].customer).toEqual(customer);
 });
@@ -131,6 +146,57 @@ test("request details include the requesting customer's identity and profile ima
   await expect(
     getCms(new Request("http://localhost"), ["custom-orders", id]),
   ).rejects.toMatchObject({ status: 409 });
+});
+
+test("CMS can show product requests separately from custom ideas", async () => {
+  rows = [
+    { id: "product", is_product_request: true },
+    { id: "custom", is_product_request: false },
+  ];
+  for (const kind of ["product", "custom"]) {
+    const result = await getCms(
+      new Request(`http://localhost/api/cms/custom-orders?kind=${kind}`),
+      ["custom-orders"],
+    );
+    expect(result.rows.map((row) => row.id)).toEqual([kind]);
+  }
+});
+
+test("the original catalog product ID can find remake requests in the CMS", async () => {
+  await getCms(
+    new Request("http://localhost/api/cms/custom-orders?q=tas-pr004"),
+    ["custom-orders"],
+  );
+  expect(selections).toContainEqual({ table: "products", columns: "id" });
+  expect(search).toContain(
+    `and(is_product_request.eq.true,reference_product_id.eq.${referenceProduct.id})`,
+  );
+});
+
+test("the product request list shows the original catalog code and image", () => {
+  const request = {
+    id: "request-1",
+    product_code: "TAS-CS001",
+    reference_product_id: referenceProduct.id,
+    title: referenceProduct.name,
+    description: "Please make another of this product.",
+    hasImage: false,
+    is_product_request: true,
+    created_at: "2026-12-03T00:00:00Z",
+    status: "pending",
+  };
+  const markup = renderToStaticMarkup(createElement(CustomRequestList, {
+    orders: [request],
+    referenceProducts: [{
+      id: referenceProduct.id, productCode: referenceProduct.product_code,
+      name: referenceProduct.name, image: referenceProduct.image_url,
+    }],
+    onSelect: () => {},
+    isProductRequestList: true,
+  }));
+  expect(markup).toContain("TAS-PR004");
+  expect(markup).toContain("bunny.png");
+  expect(markup).not.toContain("TAS-CS001");
 });
 
 test("a failed later batch fails the complete list instead of hiding older requests", async () => {
@@ -235,7 +301,7 @@ test("custom request details include the linked product picture and propagate lo
   expect(result.related.product).toEqual(referenceProduct);
   expect(selections).toContainEqual({
     table: "products",
-    columns: "name,image_url",
+    columns: "product_code,name,image_url",
   });
   referenceProduct = null;
   expect(

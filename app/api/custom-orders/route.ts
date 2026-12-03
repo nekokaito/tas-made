@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { requireCustomer } from "@/lib/auth/customer";
 import { AuthError, authEndpoint, readJson, sameOrigin } from "@/lib/auth/http";
 import {
@@ -15,7 +16,8 @@ import { isCustomProductCode } from "@/lib/custom-orders";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const selection =
-  "id,product_code,title,description,reference_product_id,quoted_price,admin_note,created_at,accepted_at,status,reference_image_public_id";
+  "id,product_code,title,description,reference_product_id,is_product_request,quoted_price,admin_note,created_at,accepted_at,status,reference_image_public_id";
+const productRequestInput = z.object({ productId: z.string().uuid() }).strict();
 
 function publicRequest(
   row: Pick<
@@ -25,6 +27,7 @@ function publicRequest(
     | "title"
     | "description"
     | "reference_product_id"
+    | "is_product_request"
     | "quoted_price"
     | "admin_note"
     | "created_at"
@@ -59,7 +62,27 @@ function checkError(error: { code: string } | null) {
 export async function GET(request: Request) {
   return authEndpoint(async () => {
     const { supabase, customer } = await requireCustomer();
-    const productCode = new URL(request.url).searchParams.get("request");
+    const search = new URL(request.url).searchParams;
+    const productCode = search.get("request");
+    const productId = search.get("product");
+    if (productCode !== null && productId !== null)
+      throw new AuthError(400, "Choose one request filter.");
+    if (productId !== null) {
+      const input = productRequestInput.parse({ productId });
+      const result = await supabase
+        .from("custom_orders")
+        .select(selection)
+        .eq("user_id", customer.id)
+        .eq("reference_product_id", input.productId)
+        .eq("is_product_request", true)
+        .in("status", ["pending", "quoted", "accepted"])
+        .maybeSingle();
+      checkError(result.error);
+      return {
+        customerId: customer.id,
+        orders: result.data ? [publicRequest(result.data)] : [],
+      };
+    }
     if (productCode !== null) {
       if (!isCustomProductCode(productCode))
         throw new AuthError(400, "Invalid custom product ID.");
@@ -103,6 +126,31 @@ export async function POST(request: Request) {
     if (!sameOrigin(request))
       throw new AuthError(403, "Invalid request origin.");
     const { supabase, customer } = await requireCustomer();
+    const contentType = request.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
+    if (contentType === "application/json") {
+      const input = productRequestInput.parse(await readJson(request));
+      const created = await supabase.rpc("customer_request_product", {
+        p_product_id: input.productId,
+      });
+      if (created.error?.code === "P0001")
+        throw new AuthError(
+          409,
+          "This product is back in stock. You can add it to your bag.",
+        );
+      checkError(created.error);
+      if (!created.data)
+        throw new AuthError(503, "Product request could not be saved. Please retry.");
+      const saved = await supabase
+        .from("custom_orders")
+        .select(selection)
+        .eq("id", created.data)
+        .eq("user_id", customer.id)
+        .single();
+      checkError(saved.error);
+      if (!saved.data)
+        throw new AuthError(503, "Request could not be loaded. Please retry.");
+      return { customerId: customer.id, order: publicRequest(saved.data) };
+    }
     const form = await readImageForm(request);
     if (
       form.getAll("data").length !== 1 ||

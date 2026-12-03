@@ -151,7 +151,7 @@ export async function getCms(request: Request, path: string[]) {
       if (item.data!.reference_product_id) {
         const product = await supabase
           .from("products")
-          .select("name,image_url")
+          .select("product_code,name,image_url")
           .eq("id", item.data!.reference_product_id)
           .maybeSingle();
         checkDatabase(product.error);
@@ -196,7 +196,7 @@ export async function getCms(request: Request, path: string[]) {
       ? supabase
           .from("custom_orders")
           .select(
-            "*,customer:users!custom_orders_user_id_fkey(id,name,email,phone,image_url)",
+            "*,customer:users!custom_orders_user_id_fkey(id,name,email,phone,image_url),reference_product:products!custom_orders_reference_product_id_fkey(product_code,name,image_url)",
             { count: "exact" },
           )
       : supabase.from(table).select("*", { count: "exact" });
@@ -205,11 +205,28 @@ export async function getCms(request: Request, path: string[]) {
       ascending: sort === "oldest" || sort === "name" || sort === "price",
     })
     .order("id", { ascending: true });
+  const requestKind = search.get("kind");
+  if (resource === "custom-orders" && requestKind !== null) {
+    const kind = z.enum(["custom", "product"]).parse(requestKind);
+    query = query.filter("is_product_request", "eq", kind === "product");
+  }
   if (q) {
     const terms = searchColumns[resource].map(
       (column) => `${column}.ilike.%${q}%`,
     );
     if (resource === "products") terms.push(`tags.cs.{"${q}"}`);
+    if (resource === "custom-orders" && /^TAS-PR[0-9]{3,}$/i.test(q)) {
+      const product = await supabase
+        .from("products")
+        .select("id")
+        .eq("product_code", q.toUpperCase())
+        .maybeSingle();
+      checkDatabase(product.error);
+      if (product.data)
+        terms.push(
+          `and(is_product_request.eq.true,reference_product_id.eq.${product.data.id})`,
+        );
+    }
     query = query.or(terms.join(","));
   }
   if (status) {

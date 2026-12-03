@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
-import { ReferencePhoto } from "@/components/shared/reference-photo";
 import { ReferenceImageViewer } from "./reference-image-viewer";
 import SiteLoader from "@/components/shared/site-loader";
 import Link from "next/link";
@@ -38,10 +37,12 @@ import { RequestCustomer } from "./request-customer";
 import { CustomRequestStatus } from "./custom-request-status";
 import { RequestProduct } from "./request-product";
 import { CustomRequestCards } from "./custom-request-cards";
+import CustomRequestThumbnail from "./CustomRequestThumbnail";
 import { CustomerCards } from "./customer-cards";
 import {
   ApiError,
   cmsApi,
+  requestProductCode,
   currency,
   display,
   label,
@@ -223,6 +224,8 @@ function Details({
               <dd className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]">
                 {section === "custom-orders" && key === "status" ? (
                   <CustomRequestStatus status={row[key]} />
+                ) : section === "custom-orders" && key === "product_code" ? (
+                  display(requestProductCode(row, related?.product), key)
                 ) : (
                   display(row[key], key)
                 )}
@@ -408,6 +411,7 @@ export function CmsModule({ section }: { section: string }) {
   const [page, setPage] = useState(1);
   const [category, setCategory] = useState("");
   const [paymentStatus, setPaymentStatus] = useState("");
+  const [requestKind, setRequestKind] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [selected, setSelected] = useState<{
@@ -432,6 +436,7 @@ export function CmsModule({ section }: { section: string }) {
     ...(section !== "custom-orders" && { page: String(page) }),
     category,
     paymentStatus,
+    ...(section === "custom-orders" && requestKind && { kind: requestKind }),
     ...(from && { from }),
     ...(to && { to }),
   }).toString();
@@ -716,6 +721,18 @@ export function CmsModule({ section }: { section: string }) {
                 <option value="unverified">No verified payment</option>
               </select>
             )}
+            {section === "custom-orders" && (
+              <select
+                aria-label="Request type"
+                className="h-10 rounded-lg border px-3 text-sm"
+                value={requestKind}
+                onChange={(event) => setRequestKind(event.target.value)}
+              >
+                <option value="">All requests</option>
+                <option value="custom">Custom requests</option>
+                <option value="product">Product requests</option>
+              </select>
+            )}
             {filters[section] && (
               <select
                 aria-label="Filter by status"
@@ -937,18 +954,11 @@ export function CmsModule({ section }: { section: string }) {
                               <CustomRequestStatus status={record.status} />
                             ) : section === "custom-orders" &&
                               key === "reference_image_public_id" ? (
-                              record.reference_image_public_id ? (
-                                <ReferencePhoto
-                                  src={`/api/cms/reference/${record.id}?size=thumbnail`}
-                                  fullSizeSrc={`/api/cms/reference/${record.id}?size=original`}
-                                  alt="Customer reference"
-                                  className="size-16 min-w-16 bg-muted"
-                                />
-                              ) : (
-                                <span className="text-xs text-muted-foreground">
-                                  No image
-                                </span>
-                              )
+                              <CustomRequestThumbnail
+                                row={record}
+                                size={64}
+                                className="size-16 min-w-16"
+                              />
                             ) : section === "users" && key === "image_url" ? (
                               <CustomerThumbnail imageUrl={record.image_url} />
                             ) : section === "products" &&
@@ -970,7 +980,15 @@ export function CmsModule({ section }: { section: string }) {
                               )
                             ) : key === "product_code" ? (
                               <span className="block max-w-40 break-all font-mono text-xs text-muted-foreground">
-                                {display(record.product_code, key)}
+                                {display(
+                                  section === "custom-orders"
+                                    ? requestProductCode(record)
+                                    : record.product_code,
+                                  key,
+                                )}
+                                {record.is_product_request === true && (
+                                  <span className="block font-sans">Product request</span>
+                                )}
                               </span>
                             ) : (
                               display(record[key], key)

@@ -117,6 +117,7 @@ export type Database = {
           user_id: string;
           admin_id: string | null;
           reference_product_id: string | null;
+          is_product_request: boolean;
           title: string;
           description: string;
           reference_image_url: string | null;
@@ -135,6 +136,7 @@ export type Database = {
           user_id: string;
           admin_id?: string | null;
           reference_product_id?: string | null;
+          is_product_request?: boolean;
           title: string;
           description: string;
           reference_image_url?: string | null;
@@ -675,6 +677,10 @@ export type Database = {
           p_reason: string | null;
         };
         Returns: undefined;
+      };
+      customer_request_product: {
+        Args: { p_product_id: string };
+        Returns: string;
       };
       customer_review_quote: {
         Args: { p_id: string | null; p_status: string | null };

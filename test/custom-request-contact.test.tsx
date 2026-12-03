@@ -15,6 +15,7 @@ const rejectedRequest: CustomOrder = {
   admin_note: "We cannot source the yarn for this design.",
   status: "rejected",
   hasImage: true,
+  is_product_request: false,
   reference_product_id: null,
   quoted_price: null,
   accepted_at: null,

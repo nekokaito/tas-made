@@ -50,7 +50,7 @@ function CustomOrderContent({ requestCode }: CustomOrderContentProps) {
     queryFn: async ({ signal }) => {
       const data = await customRequestApi<CustomOrderList>(
         { signal },
-        requestCode,
+        requestCode ? { request: requestCode } : undefined,
       );
       if (data.customerId !== customerId)
         throw new Error("Your account changed. Please reload.");
@@ -171,11 +171,19 @@ function CustomOrderContent({ requestCode }: CustomOrderContentProps) {
           {selectedCode && (
             <p role="status">That custom request is unavailable.</p>
           )}
-          <CustomRequestList
-            orders={orders}
-            onCreate={() => setView("form")}
-            onSelect={setSelectedCode}
-          />
+          <div className="space-y-8">
+            <CustomRequestList
+              orders={orders.filter((order) => order.is_product_request)}
+              referenceProducts={products}
+              onSelect={setSelectedCode}
+              isProductRequestList
+            />
+            <CustomRequestList
+              orders={orders.filter((order) => !order.is_product_request)}
+              onCreate={() => setView("form")}
+              onSelect={setSelectedCode}
+            />
+          </div>
         </>
       )}
     </>

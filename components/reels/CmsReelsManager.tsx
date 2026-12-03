@@ -98,8 +98,7 @@ export default function CmsReelsManager() {
                       {reel.instagram_url}
                     </a>
                     <p className="text-sm text-muted-foreground">
-                      {reel.is_published ? "Published" : "Draft"} · Order{" "}
-                      {reel.display_order}
+                      {reel.is_published ? "Published" : "Draft"}
                       {product && ` · ${product.name}`}
                     </p>
                   </div>

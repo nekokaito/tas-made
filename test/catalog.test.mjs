@@ -95,6 +95,14 @@ test("empty CMS stays empty without demo fallback", async () => {
   expect((await readCatalog()).products).toEqual([]);
 });
 
+test("active products remain in the storefront catalog at zero stock", async () => {
+  rows = [{ ...product, stock: 0 }];
+  expect((await readCatalog()).products).toMatchObject([
+    { id: product.id, stock: 0 },
+  ]);
+  expect(new URL(requests[0].url).searchParams.get("stock")).toBeNull();
+});
+
 test("catalog retrieves subsequent pages and reflects CMS updates", async () => {
   rows = Array.from({ length: 501 }, (_, index) => ({
     ...product,

@@ -145,6 +145,8 @@ test("a rejected notice links to the specific request detail by custom product I
           customRequest: {
             title: rejected.title,
             product_code: rejected.product_code,
+            is_product_request: false,
+            referenceProduct: null,
           },
         },
       ]}
@@ -183,4 +185,37 @@ test("a rejected notice links to the specific request detail by custom product I
   assert.match(detail, /Product ID: TAS-CS002/);
   assert.match(detail, /We cannot make this design\./);
   assert.doesNotMatch(detail, /Another custom request/);
+});
+
+test("quote-ready notices name the product and link to the exact request", () => {
+  const cases = [
+    [{ is_product_request: false, referenceProduct: null }, "#TAS-CS005"],
+    [
+      { is_product_request: true, referenceProduct: { product_code: "TAS-PR004" } },
+      "#TAS-PR004",
+    ],
+    [{ is_product_request: true, referenceProduct: null }, "View request"],
+  ];
+  for (const [reference, label] of cases) {
+    const markup = renderToStaticMarkup(
+      <NotificationList
+        items={[
+          {
+            id: "quote-1",
+            title: "Your custom quote is ready",
+            message: "Review the proposed price.",
+            created_at: "2026-12-02T09:00:00Z",
+            is_read: false,
+            customRequest: {
+              title: "Crochet bunny",
+              product_code: "TAS-CS005",
+              ...reference,
+            },
+          },
+        ]}
+      />,
+    );
+    assert.match(markup, /Crochet bunny <a[^>]*href="\/custom-order\/TAS-CS005"/);
+    assert.ok(markup.includes(`>${label}</a>`));
+  }
 });

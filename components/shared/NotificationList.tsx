@@ -53,8 +53,14 @@ export default function NotificationList({
     <ul className="divide-y divide-pink-100">
       {items.map((item) => {
         const Icon = noticeIcon(item.title);
-        const rejectedRequest =
-          item.title === "Custom request rejected" ? item.customRequest : null;
+        const request =
+          item.title === "Your custom quote is ready" ||
+          item.title === "Custom request rejected"
+            ? item.customRequest
+            : null;
+        const productCode = request?.is_product_request
+          ? request.referenceProduct?.product_code
+          : request?.product_code;
         return (
           <li key={item.id} className="flex items-start gap-3 py-3">
             <Icon
@@ -64,15 +70,15 @@ export default function NotificationList({
             />
             <div className="min-w-0 break-words">
               <p className="font-semibold">{item.title}</p>
-              {rejectedRequest && (
+              {request && (
                 <p className="mt-1 text-sm">
-                  {rejectedRequest.title}{" "}
+                  {request.title}{" "}
                   <Link
-                    href={customOrderHref(rejectedRequest.product_code)}
+                    href={customOrderHref(request.product_code)}
                     className="font-semibold underline underline-offset-2"
                     onNavigate={onNavigate}
                   >
-                    #{rejectedRequest.product_code}
+                    {productCode ? `#${productCode}` : "View request"}
                   </Link>
                 </p>
               )}

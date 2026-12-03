@@ -24,7 +24,7 @@ export function GET(request: Request) {
     let query = supabase
       .from("notifications")
       .select(
-        "id,title,message,is_read,created_at,customRequest:custom_orders!notifications_custom_order_id_fkey(title,product_code)",
+        "id,title,message,is_read,created_at,customRequest:custom_orders!notifications_custom_order_id_fkey(title,product_code,is_product_request,referenceProduct:products!custom_orders_reference_product_id_fkey(product_code))",
         { count: "exact" },
       )
       .eq("user_id", customer.id);

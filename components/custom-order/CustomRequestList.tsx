@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { ArrowRight, ImagePlus, PackageOpen, Plus } from "lucide-react";
 import { statusLabel, type CustomOrder } from "@/lib/custom-orders";
+import type { Product } from "@/types/product";
 import styles from "@/components/custom-order/custom-order.module.css";
 
 const requestDate = new Intl.DateTimeFormat("en-GB", {
@@ -12,14 +13,31 @@ const requestDate = new Intl.DateTimeFormat("en-GB", {
 
 interface CustomRequestListProps {
   orders: CustomOrder[];
-  onCreate: () => void;
+  onCreate?: () => void;
   onSelect: (productCode: string) => void;
+  isProductRequestList?: boolean;
+  referenceProducts?: Product[];
 }
 export default function CustomRequestList({
   orders,
   onCreate,
   onSelect,
+  isProductRequestList = false,
+  referenceProducts = [],
 }: CustomRequestListProps) {
+  const heading = isProductRequestList ? "Product requests" : "Custom requests";
+  const headingId = isProductRequestList ? "product-requests" : "list-title";
+  if (isProductRequestList && orders.length === 0) {
+    return (
+      <section aria-labelledby={headingId}>
+        <h2 id={headingId} className="loubag-font">
+          {heading}
+        </h2>
+        <p>No product requests yet.</p>
+      </section>
+    );
+  }
+
   return orders.length === 0 ? (
     <section className={styles.empty} aria-labelledby="empty-title">
       <div className={styles.emptyIcon}>
@@ -41,67 +59,87 @@ export default function CustomRequestList({
       </button>
     </section>
   ) : (
-    <section aria-labelledby="list-title">
+    <section aria-labelledby={headingId}>
       <div className={styles.listHeader}>
-        <h2 id="list-title" className="loubag-font">
-          Custom requests
+        <h2 id={headingId} className="loubag-font">
+          {heading}
         </h2>
-        <button
-          type="button"
-          className={`${styles.primaryButton} ${styles.newRequestButton}`}
-          onClick={onCreate}
-        >
-          <Plus size={17} aria-hidden="true" /> New request
-        </button>
+        {onCreate && (
+          <button
+            type="button"
+            className={`${styles.primaryButton} ${styles.newRequestButton}`}
+            onClick={onCreate}
+          >
+            <Plus size={17} aria-hidden="true" /> New request
+          </button>
+        )}
       </div>
       <ul className={styles.cards} role="list">
-        {orders.map((order) => (
-          <li key={order.id}>
-            <button
-              type="button"
-              className={styles.card}
-              onClick={() => onSelect(order.product_code)}
-            >
-              <span className={styles.cardImage}>
-                {order.hasImage ? (
-                  <Image
-                    src={`/api/custom-orders/${order.id}/reference?size=thumbnail`}
-                    alt=""
-                    width={100}
-                    height={100}
-                    unoptimized
-                    className={styles.photo}
-                  />
-                ) : (
-                  <ImagePlus size={25} strokeWidth={1.2} aria-hidden="true" />
-                )}
-              </span>
-              <span className={styles.cardBody}>
-                <span className={styles.cardTitle}>{order.title}</span>
-                <span className={styles.cardDescription}>
-                  {order.description}
+        {orders.map((order) => {
+          const product = order.is_product_request
+            ? referenceProducts.find(
+                (item) => item.id === order.reference_product_id,
+              )
+            : undefined;
+          const code = order.is_product_request
+            ? product?.productCode
+            : order.product_code;
+          const image = product?.image ||
+            (order.hasImage
+              ? `/api/custom-orders/${order.id}/reference?size=thumbnail`
+              : undefined);
+
+          return (
+            <li key={order.id}>
+              <button
+                type="button"
+                className={styles.card}
+                data-sound-effect="select"
+                onClick={() => onSelect(order.product_code)}
+              >
+                <span className={styles.cardImage}>
+                  {image ? (
+                    <Image
+                      src={image}
+                      alt=""
+                      width={100}
+                      height={100}
+                      unoptimized={!product?.image}
+                      className={styles.photo}
+                    />
+                  ) : (
+                    <ImagePlus size={25} strokeWidth={1.2} aria-hidden="true" />
+                  )}
                 </span>
-                <span className={styles.cardMeta}>
-                  <span className={`${styles.status} ${styles[order.status]}`}>
-                    {statusLabel(order.status)}
+                <span className={styles.cardBody}>
+                  <span className={styles.cardTitle}>{order.title}</span>
+                  <span className={styles.cardDescription}>
+                    {order.description}
                   </span>
-                  <span>
-                    <span className="sr-only">Product ID </span>
-                    {order.product_code}
+                  <span className={styles.cardMeta}>
+                    <span className={`${styles.status} ${styles[order.status]}`}>
+                      {statusLabel(order.status)}
+                    </span>
+                    {code && (
+                      <span>
+                        <span className="sr-only">Product ID </span>
+                        {code}
+                      </span>
+                    )}
+                    <time dateTime={order.created_at}>
+                      {requestDate.format(new Date(order.created_at))}
+                    </time>
                   </span>
-                  <time dateTime={order.created_at}>
-                    {requestDate.format(new Date(order.created_at))}
-                  </time>
                 </span>
-              </span>
-              <ArrowRight
-                className={styles.cardArrow}
-                size={18}
-                aria-hidden="true"
-              />
-            </button>
-          </li>
-        ))}
+                <ArrowRight
+                  className={styles.cardArrow}
+                  size={18}
+                  aria-hidden="true"
+                />
+              </button>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

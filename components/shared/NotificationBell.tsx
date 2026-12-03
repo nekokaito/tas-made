@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { Bell } from "lucide-react";
 import * as Popover from "@radix-ui/react-popover";
@@ -7,7 +7,6 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCustomerSession } from "@/hooks/useCustomerSession";
 import { useNotifications } from "@/hooks/useNotifications";
 import { authRequest } from "@/lib/auth/client";
-import { createClient } from "@/lib/supabase/client";
 import NotificationList from "@/components/shared/NotificationList";
 import NavbarTooltip from "@/components/shared/NavbarTooltip";
 
@@ -17,30 +16,6 @@ export default function NotificationBell() {
   const query = useNotifications(customerId, "unread");
   const cache = useQueryClient();
   const [open, setOpen] = useState(false);
-  useEffect(() => {
-    if (!customerId) return;
-    const client = createClient();
-    const channel = client
-      .channel(`notifications-${customerId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "notifications",
-          filter: `user_id=eq.${customerId}`,
-        },
-        () => {
-          void cache.invalidateQueries({
-            queryKey: ["customer", "notifications", customerId],
-          });
-        },
-      )
-      .subscribe();
-    return () => {
-      void client.removeChannel(channel);
-    };
-  }, [cache, customerId]);
   const clear = useMutation({
     mutationFn: (input: { customerId: string; through: string }) =>
       authRequest("notifications", {

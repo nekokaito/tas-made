@@ -38,6 +38,9 @@ export default function CustomRequestDetail({
   const referenceProduct = products.find(
     (product) => product.id === selected.reference_product_id,
   );
+  const productCode = selected.is_product_request
+    ? referenceProduct?.productCode
+    : selected.product_code;
   const Heading = standalone ? "h1" : "h2";
   const Subheading = standalone ? "h2" : "h3";
   return (
@@ -49,9 +52,9 @@ export default function CustomRequestDetail({
       )}
       <header className={styles.detailHeading}>
         <div className={styles.letterMeta}>
-          <p className={styles.letterCode}>
-            Product ID: {selected.product_code}
-          </p>
+          {productCode && (
+            <p className={styles.letterCode}>Product ID: {productCode}</p>
+          )}
           <span className={`${styles.status} ${styles[selected.status]}`}>
             {statusLabel(selected.status)}
           </span>
@@ -70,10 +73,14 @@ export default function CustomRequestDetail({
         <div className={styles.letterBody}>
           <div className={styles.ideaHeading}>
             <CustomerAvatar showNameTooltip />
-            <Subheading>Idea</Subheading>
+            <Subheading>
+              {selected.is_product_request ? "Product request" : "Idea"}
+            </Subheading>
           </div>
           <p className={styles.multiline}>{selected.description}</p>
-          <Subheading>Reference product</Subheading>
+          <Subheading>
+            {selected.is_product_request ? "Requested product" : "Reference product"}
+          </Subheading>
           {referenceProduct ? (
             <Link
               href={productHref(referenceProduct)}
@@ -107,10 +114,13 @@ export default function CustomRequestDetail({
       <div className={styles.response}>
         {selected.status === "pending" && (
           <>
-            <Subheading>We have your idea ♡</Subheading>
+            <Subheading>
+              {selected.is_product_request ? "Request received" : "We have your idea ♡"}
+            </Subheading>
             <p>
-              Your idea is pending review. Our team will review the details and
-              send you a proposal or a note.
+              {selected.is_product_request
+                ? "We’ll check whether we can make this product again and send you a quote or a note."
+                : "Your idea is pending review. Our team will review the details and send you a proposal or a note."}
             </p>
           </>
         )}

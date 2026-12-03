@@ -23,9 +23,11 @@ import styles from "./customer-auth.module.css";
 export default function CustomerAuth({
   mode,
   initialError = "",
+  successPath = "/profile",
 }: {
   mode: "login" | "signup";
   initialError?: string;
+  successPath?: "/checkout" | "/profile";
 }) {
   const signup = mode === "signup";
   const router = useRouter();
@@ -110,7 +112,7 @@ export default function CustomerAuth({
     onSuccess: (data) => {
       form.current?.reset();
       if (!data.confirmationRequired) {
-        router.replace("/profile");
+        router.replace(successPath);
         router.refresh();
       }
     },

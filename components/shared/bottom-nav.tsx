@@ -7,7 +7,6 @@ import {
   User,
   PackageSearch,
   Scissors,
-  Video,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -16,6 +15,7 @@ import { selectCartItemCount, useCartStore } from "@/lib/cart-store";
 import { useFavorites } from "@/hooks/useFavorites";
 import { useCustomerSession } from "@/hooks/useCustomerSession";
 import CustomerAvatar from "@/components/auth/customer-avatar";
+import CircleFadingPlay from "@/components/ui/CircleFadingPlay";
 import BagTrigger from "./bag-trigger";
 
 export default function BottomNav() {
@@ -28,14 +28,17 @@ export default function BottomNav() {
     { href: "/", icon: Home },
     { href: "/products", icon: PackageSearch },
     { href: "/custom-order", icon: Scissors },
-    { href: "/reels", icon: Video },
+    { href: "/reels", icon: CircleFadingPlay },
     { href: "/bag", icon: ShoppingBag },
     { href: "/wishlist", icon: Heart },
     { href: "/profile", icon: User },
   ];
 
   return (
-    <nav className="fixed mx-3 bottom-3 left-0 right-0 md:hidden bg-[#ddd3eeda] border-t border-border rounded-4xl backdrop-blur-md">
+    <nav
+      className="fixed mx-3 bottom-3 left-0 right-0 md:hidden bg-[#ddd3eeda] border-t border-border rounded-4xl backdrop-blur-md"
+      data-sound-nav
+    >
       <div className="flex items-center justify-around py-4 relative">
         {navItems.map(({ href, icon: Icon }) => {
           if (href === "/profile" && !session?.customer) return null;
@@ -97,7 +100,6 @@ export default function BottomNav() {
             <Link
               key={href}
               href={href}
-              prefetch={href === "/reels" ? false : undefined}
               aria-current={active ? "page" : undefined}
               data-favorite-target={href === "/wishlist" ? "mobile" : undefined}
               aria-label={

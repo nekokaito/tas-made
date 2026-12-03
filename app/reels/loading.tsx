@@ -1,5 +1,5 @@
-import SiteLoader from "@/components/shared/site-loader";
+import ReelsSkeleton from "@/components/reels/ReelsSkeleton";
 
 export default function ReelsLoading() {
-  return <SiteLoader label="Loading reels…" />;
+  return <ReelsSkeleton />;
 }

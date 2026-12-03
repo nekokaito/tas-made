@@ -231,9 +231,9 @@ export default function BagDrawer() {
               <strong>{formatPrice(subtotal)}</strong>
             </div>
             <p>Delivery calculated at checkout.</p>
-            <button type="button" disabled className={styles.checkout}>
-              Checkout coming soon <ArrowRight size={18} />
-            </button>
+            <Link href="/checkout" onClick={close} className={styles.checkout}>
+              Checkout <ArrowRight size={18} aria-hidden="true" />
+            </Link>
           </footer>
         )}
       </div>

@@ -12,7 +12,7 @@ test("reels enforce publishing, admin access, ordering and product integrity", a
     const publicUrl = "https://www.instagram.com/reel/Published/";
     const expired = Math.floor(Date.now() / 1000) - 604801;
     const select =
-      "select instagram_url from public.reels order by display_order, created_at, id";
+      "select instagram_url from public.reels order by created_at desc, id";
     const insert =
       "insert into public.reels(instagram_url, product_id, display_order, is_published) values($1,$2,$3,$4) returning id";
 
@@ -51,10 +51,14 @@ test("reels enforce publishing, admin access, ordering and product integrity", a
       [product, admin],
     );
 
-    const draft = (await actor(admin, insert, [draftUrl, product, 4, false]))
+    const draft = (await actor(admin, insert, [draftUrl, product, 1, false]))
       .rows[0].id;
-    const published = (await actor(admin, insert, [publicUrl, null, 1, true]))
+    const published = (await actor(admin, insert, [publicUrl, null, 4, true]))
       .rows[0].id;
+    await db.query(
+      "update public.reels set created_at = now() - interval '1 day' where id=$1",
+      [draft],
+    );
     const visible = async (id, expiredSession = false) =>
       (await actor(id, select, [], expiredSession)).rows.map(
         (row) => row.instagram_url,
@@ -112,11 +116,11 @@ test("reels enforce publishing, admin access, ordering and product integrity", a
 
     const revised = await actor(
       admin,
-      "update public.reels set is_published=true, display_order=0 where id=$1 returning updated_at > created_at as touched",
+      "update public.reels set is_published=true where id=$1 returning updated_at > created_at as touched",
       [draft],
     );
     assert.deepEqual(revised.rows, [{ touched: true }]);
-    assert.deepEqual(await visible(null), [draftUrl, publicUrl]);
+    assert.deepEqual(await visible(null), [publicUrl, draftUrl]);
     await actor(
       admin,
       "update public.reels set is_published=false where id=$1",

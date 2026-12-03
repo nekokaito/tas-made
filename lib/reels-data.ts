@@ -24,7 +24,6 @@ const reelInput = z.object({
     }),
   product_id: z.string().uuid().nullable(),
   is_published: z.boolean(),
-  display_order: z.number().int().min(0).max(2147483647),
 });
 
 async function readPages<Row>(
@@ -54,8 +53,7 @@ export async function readPublishedReels(): Promise<PublishedReel[]> {
       .from("reels")
       .select("id,instagram_url")
       .eq("is_published", true)
-      .order("display_order")
-      .order("created_at")
+      .order("created_at", { ascending: false })
       .order("id")
       .range(start, end),
   );
@@ -67,8 +65,7 @@ export async function readCmsReels(client: Client): Promise<CmsReels> {
       client
         .from("reels")
         .select("*")
-        .order("display_order")
-        .order("created_at")
+        .order("created_at", { ascending: false })
         .order("id")
         .range(start, end),
     ),

@@ -5,6 +5,7 @@ import { CustomRequestCards } from "../components/cms/custom-request-cards";
 import type { CmsRow } from "@/lib/cms/client";
 import { CustomRequestStatus } from "../components/cms/custom-request-status";
 import { RequestProduct } from "../components/cms/request-product";
+import CustomRequestThumbnail from "../components/cms/CustomRequestThumbnail";
 
 const row: CmsRow = {
   id: "request-1",
@@ -71,6 +72,32 @@ test("requests without photos or customer data keep their actions and readable f
   assert.match(markup, /Customer unavailable/);
   assert.match(markup, /Review/);
   assert.doesNotMatch(markup, /<img|Ordered by/);
+});
+
+test("product requests show the original product code and catalog image", () => {
+  const remake: CmsRow = {
+    ...row,
+    is_product_request: true,
+    reference_image_public_id: null,
+    reference_product: {
+      name: "Crochet cat",
+      product_code: "TAS-PR004",
+      image_url: "/cat.png",
+    },
+  };
+  const markup = renderToStaticMarkup(
+    <CustomRequestCards rows={[remake]} renderActions={() => null} />,
+  );
+  assert.match(markup, /TAS-PR004/);
+  assert.doesNotMatch(markup, /TAS-CS001|No image/);
+  for (const thumbnail of [
+    markup,
+    renderToStaticMarkup(<CustomRequestThumbnail row={remake} size={64} className="size-16" />),
+  ]) {
+    assert.match(thumbnail, /cat\.png/);
+    assert.match(thumbnail, /alt="Crochet cat"/);
+    assert.doesNotMatch(thumbnail, /\/api\/cms\/reference/);
+  }
 });
 
 test("custom request status colors retain readable labels in badges and phone cards", () => {

@@ -210,8 +210,10 @@
   border-radius: 28px;
   background: #945d83;
   color: white;
-  opacity: 0.6;
   font-size: 13px;
+}
+.checkout:hover {
+  background: #794665;
 }
 .panel :is(button, a):focus-visible {
   outline: 2px solid #945d83;

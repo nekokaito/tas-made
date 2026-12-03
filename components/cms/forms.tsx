@@ -613,7 +613,9 @@ export function CmsForm({
               >
                 {section === "custom-orders" ? (
                   <>
-                    <option value="quoted">Issue quote</option>
+                    <option value="quoted">
+                      {row?.is_product_request ? "Approve and send quote" : "Issue quote"}
+                    </option>
                     <option value="rejected">Reject request</option>
                   </>
                 ) : section === "orders" ? (
