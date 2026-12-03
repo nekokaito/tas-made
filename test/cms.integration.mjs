@@ -12,7 +12,61 @@ const origin = "http://127.0.0.1:3011";
 const supabaseUrl = "http://127.0.0.1:54329";
 const adminId = "00000000-0000-4000-8000-000000000001";
 const customerId = "00000000-0000-4000-8000-000000000002";
+const orderId = "00000000-0000-4000-8000-000000000004";
+let orderStatus = "pending";
+let orderPaymentVerified = false;
+let receiptItemCount = 2;
+let receiptPaymentHistory = true;
+let customerReceiptInstalled = true;
 const identities = new Map();
+function receiptFixture() {
+  return {
+    record: {
+      id: orderId,
+      order_number: "TAS-LOCAL-ORDER",
+      user_id: customerId,
+      customer_name: "Order Recipient",
+      customer_phone: "01900000000",
+      customer_email: "order@example.invalid",
+      delivery_address: "12 Example Road\nধানমন্ডি, ঢাকা",
+      subtotal: 550 + (receiptItemCount - 2) * 10,
+      delivery_charge: 130,
+      total_amount: 680 + (receiptItemCount - 2) * 10,
+      created_at: "2026-12-03T12:00:00Z",
+      updated_at: "2026-12-03T12:05:00Z",
+      status: orderStatus,
+    },
+    related: {
+      items: Array.from({ length: receiptItemCount }, (_, index) => ({
+        item_name:
+          index === 0
+            ? "Crochet Bear"
+            : index === 1
+              ? "Custom Flower Bouquet"
+              : `Crochet accessory ${index + 1}`,
+        quantity: index === 0 ? 2 : 1,
+        unit_price: index === 0 ? 125 : index === 1 ? 300 : 10,
+        custom_order_id:
+          index === 1 ? "00000000-0000-4000-8000-000000000008" : null,
+      })),
+      payments: receiptPaymentHistory
+        ? [
+            {
+              id: "00000000-0000-4000-8000-000000000003",
+              provider: "bkash",
+              amount: 680,
+              status: orderPaymentVerified ? "verified" : "pending",
+              receiver_number: "01700000000",
+              sender_number: "01800000000",
+              transaction_id: "TASBKASH01",
+              created_at: "2026-12-03T12:01:00Z",
+              verified_at: orderPaymentVerified ? "2026-12-03T12:05:00Z" : null,
+            },
+          ]
+        : [],
+    },
+  };
+}
 function user(id) {
   return {
     id,
@@ -103,6 +157,8 @@ const stub = createServer(async (req, res) => {
     );
   }
   if (url.pathname === "/rest/v1/users") {
+    if (id === adminId)
+      return json([{ id: customerId, image_url: "/pookie.png" }]);
     return json(
       id === customerId
         ? [
@@ -135,6 +191,78 @@ const stub = createServer(async (req, res) => {
   if (url.pathname === "/rest/v1/products" && id === adminId) {
     res.setHeader("Content-Range", "*/0");
     return json([]);
+  }
+  if (url.pathname === "/rest/v1/payments" && id === adminId) {
+    if (url.searchParams.get("order_id") === `eq.${orderId}`)
+      return json(receiptFixture().related.payments);
+    assert.match(
+      url.searchParams.get("select"),
+      /order:orders!payments_order_id_fkey\(order_number,customer:users!orders_user_id_fkey\(name,image_url\)\)/,
+    );
+    res.setHeader("Content-Range", "0-0/1");
+    return json([
+      {
+        id: "00000000-0000-4000-8000-000000000003",
+        order_id: "00000000-0000-4000-8000-000000000004",
+        provider: "bkash",
+        amount: 680,
+        status: "pending",
+        receiver_number: "01700000000",
+        sender_number: "01800000000",
+        order: {
+          order_number: "TAS-LOCAL-ORDER",
+          customer: {
+            name: "Paying Customer",
+            image_url: "/pookie.png",
+          },
+        },
+      },
+    ]);
+  }
+  if (
+    url.pathname === "/rest/v1/orders" &&
+    id === customerId &&
+    url.searchParams.get("user_id") === `eq.${customerId}`
+  )
+    return json([receiptFixture().record]);
+  if (url.pathname === "/rest/v1/orders" && id === adminId) {
+    if (
+      url.searchParams.get("order_number") !== "eq.TAS-LOCAL-ORDER" &&
+      url.searchParams.get("id") !== `eq.${orderId}`
+    )
+      return json(
+        { code: "PGRST100", message: "Expected exact order search" },
+        400,
+      );
+    res.setHeader("Content-Range", "0-0/1");
+    return json([receiptFixture().record]);
+  }
+  if (url.pathname === "/rest/v1/order_items" && id === adminId)
+    return json(receiptFixture().related.items);
+  if (
+    url.pathname === "/rest/v1/rpc/customer_order_receipt" &&
+    id === customerId
+  ) {
+    if (!customerReceiptInstalled) return json({ code: "PGRST202" }, 404);
+    let raw = "";
+    for await (const chunk of req) raw += chunk;
+    if (JSON.parse(raw).p_id !== orderId) return json({ code: "P0002" }, 404);
+    return json(receiptFixture());
+  }
+  if (url.pathname === "/rest/v1/rpc/cms_set_order_status" && id === adminId) {
+    let raw = "";
+    for await (const chunk of req) raw += chunk;
+    const body = JSON.parse(raw);
+    assert.equal(body.p_id, orderId);
+    if (body.p_status === "completed" && !orderPaymentVerified)
+      return json(
+        { code: "23514", message: "Full verified payment is required" },
+        400,
+      );
+    assert.ok(["completed", "not_completed"].includes(body.p_status));
+    if (body.p_status === "not_completed") assert.ok(body.p_reason.trim());
+    orderStatus = body.p_status;
+    return json(null);
   }
   if (url.pathname === "/rest/v1/notifications" && id === customerId) {
     if (
@@ -361,6 +489,24 @@ try {
   assert.equal(result.status, 200);
   const customerCookie = cookie;
   assert.equal((await request("/api/auth/session")).status, 200);
+  const receipt = await request(`/api/auth/orders/${orderId}/receipt`);
+  assert.equal(receipt.status, 200);
+  assert.equal(receipt.headers.get("cache-control"), "private, no-store");
+  assert.equal((await receipt.json()).record.order_number, "TAS-LOCAL-ORDER");
+  customerReceiptInstalled = false;
+  const unavailableReceipt = await request(
+    `/api/auth/orders/${orderId}/receipt`,
+  );
+  assert.equal(unavailableReceipt.status, 503);
+  assert.match(
+    (await unavailableReceipt.json()).error,
+    /temporarily unavailable/,
+  );
+  customerReceiptInstalled = true;
+  assert.equal(
+    (await request(`/api/auth/orders/${adminId}/receipt`)).status,
+    404,
+  );
   const customerProfile = await request("/profile");
   assert.equal(customerProfile.status, 200);
   const profileMarkup = await customerProfile.text();
@@ -430,6 +576,66 @@ try {
   assert.equal(result.status, 200);
   assert.equal(result.headers.get("cache-control"), "private, no-store");
   assert.deepEqual((await result.json()).rows, []);
+  result = await request("/api/cms/payments?status=pending");
+  assert.equal(result.status, 200);
+  const paymentList = await result.json();
+  assert.equal(paymentList.rows[0].order_number, "TAS-LOCAL-ORDER");
+  assert.equal(
+    paymentList.rows[0].order_id,
+    "00000000-0000-4000-8000-000000000004",
+  );
+  assert.equal(paymentList.rows[0].status, "pending");
+  assert.equal(paymentList.rows[0].receiver_number, "01700000000");
+  assert.equal(paymentList.rows[0].sender_number, "01800000000");
+  assert.deepEqual(paymentList.rows[0].sender_profile, {
+    name: "Paying Customer",
+    image_url: "/pookie.png",
+  });
+  result = await request("/api/cms/orders?orderNumber=TAS-LOCAL-ORDER");
+  assert.equal(result.status, 200);
+  const visibleOrders = (await result.json()).rows;
+  assert.deepEqual(
+    visibleOrders.map((order) => order.order_number),
+    ["TAS-LOCAL-ORDER"],
+  );
+  assert.equal(visibleOrders[0].customer_phone, "01900000000");
+  assert.deepEqual(visibleOrders[0].customer_profile, {
+    image_url: "/pookie.png",
+  });
+  result = await request(`/api/cms/orders/${orderId}`);
+  assert.equal(result.status, 200);
+  const orderDetail = await result.json();
+  assert.equal(
+    orderDetail.record.delivery_address,
+    "12 Example Road\nধানমন্ডি, ঢাকা",
+  );
+  assert.equal(orderDetail.related.items.length, 2);
+  assert.equal(orderDetail.related.payments[0].transaction_id, "TASBKASH01");
+  result = await request(`/api/cms/orders/${orderId}`, "PATCH", {
+    status: "completed",
+    reason: "",
+  });
+  assert.equal(result.status, 409);
+  assert.match((await result.json()).error, /Verify the full payment/);
+  result = await request(`/api/cms/orders/${orderId}`, "PATCH", {
+    status: "not_completed",
+    reason: "",
+  });
+  assert.equal(result.status, 400);
+  result = await request(`/api/cms/orders/${orderId}`, "PATCH", {
+    status: "not_completed",
+    reason: "Customer requested cancellation.",
+  });
+  assert.equal(result.status, 200, await result.text());
+  assert.equal(orderStatus, "not_completed");
+  orderStatus = "pending";
+  orderPaymentVerified = true;
+  result = await request(`/api/cms/orders/${orderId}`, "PATCH", {
+    status: "completed",
+    reason: "",
+  });
+  assert.equal(result.status, 200, await result.text());
+  assert.equal(orderStatus, "completed");
   assert.equal((await request("/api/cms/dashboard")).status, 200);
   assert.equal(
     (

@@ -49,6 +49,27 @@ const searchColumns: Record<Resource, string[]> = {
 };
 const paginationInput = z.coerce.number().int().min(1);
 
+async function readOrderRecords<T>(
+  page: (
+    from: number,
+    to: number,
+  ) => PromiseLike<{
+    data: T[] | null;
+    error: { code: string; message: string } | null;
+  }>,
+) {
+  const rows: T[] = [];
+  const size = 200;
+  for (let start = 0; ; start += size) {
+    const { data, error } = await page(start, start + size - 1);
+    checkDatabase(error);
+    if (!data)
+      throw new CmsError(503, "The order records could not be loaded.");
+    rows.push(...data);
+    if (data.length < size) return rows;
+  }
+}
+
 export async function getCms(request: Request, path: string[]) {
   const { supabase, admin } = await requireAdmin();
   if (path.length > 2) throw new CmsError(404, "Page not found.");
@@ -84,20 +105,35 @@ export async function getCms(request: Request, path: string[]) {
     checkDatabase(result.error);
     if (!result.data) throw new CmsError(404, "Record not found.");
     const related: Record<string, unknown> = {};
-    if (resource === "orders") {
-      const [items, payments] = await Promise.all([
-        supabase.from("order_items").select("*").eq("order_id", id),
+    if (resource === "orders" && "user_id" in result.data) {
+      const [items, payments, customer] = await Promise.all([
+        readOrderRecords((from, to) =>
+          supabase
+            .from("order_items")
+            .select("*")
+            .eq("order_id", id)
+            .order("id")
+            .range(from, to),
+        ),
+        readOrderRecords((from, to) =>
+          supabase
+            .from("payments")
+            .select("*")
+            .eq("order_id", id)
+            .order("created_at", { ascending: false })
+            .order("id")
+            .range(from, to),
+        ),
         supabase
-          .from("payments")
-          .select("*")
-          .eq("order_id", id)
-          .order("created_at", { ascending: false })
-          .limit(100),
+          .from("users")
+          .select("image_url")
+          .eq("id", result.data.user_id)
+          .maybeSingle(),
       ]);
-      checkDatabase(items.error);
-      checkDatabase(payments.error);
-      related.items = items.data;
-      related.payments = payments.data;
+      checkDatabase(customer.error);
+      related.items = items;
+      related.payments = payments;
+      related.customer = customer.data;
     }
     if (resource === "users") {
       const [orders, requests] = await Promise.all([
@@ -119,17 +155,15 @@ export async function getCms(request: Request, path: string[]) {
       related.orders = orders.data;
       related.requests = requests.data;
     }
-    if (resource === "payments") {
-      const payment = await supabase
-        .from("payments")
-        .select("order_id")
-        .eq("id", id)
-        .single();
-      checkDatabase(payment.error);
+    if (
+      resource === "payments" &&
+      "order_id" in result.data &&
+      result.data.order_id
+    ) {
       const order = await supabase
         .from("orders")
         .select("*")
-        .eq("id", payment.data!.order_id)
+        .eq("id", result.data.order_id)
         .single();
       checkDatabase(order.error);
       related.order = order.data;
@@ -169,6 +203,8 @@ export async function getCms(request: Request, path: string[]) {
     .slice(0, 100)
     .replace(/[^\p{L}\p{N}\s@._-]/gu, "")
     .trim();
+  const orderNumber =
+    resource === "orders" ? search.get("orderNumber")?.trim() : undefined;
   const status = search.get("status");
   const sort = search.get("sort") || "newest";
   const sortColumn =
@@ -199,7 +235,14 @@ export async function getCms(request: Request, path: string[]) {
             "*,customer:users!custom_orders_user_id_fkey(id,name,email,phone,image_url),reference_product:products!custom_orders_reference_product_id_fkey(product_code,name,image_url)",
             { count: "exact" },
           )
-      : supabase.from(table).select("*", { count: "exact" });
+      : resource === "payments"
+        ? supabase
+            .from("payments")
+            .select(
+              "*,order:orders!payments_order_id_fkey(order_number,customer:users!orders_user_id_fkey(name,image_url))",
+              { count: "exact" },
+            )
+        : supabase.from(table).select("*", { count: "exact" });
   let query = source
     .order(sortColumn, {
       ascending: sort === "oldest" || sort === "name" || sort === "price",
@@ -210,7 +253,9 @@ export async function getCms(request: Request, path: string[]) {
     const kind = z.enum(["custom", "product"]).parse(requestKind);
     query = query.filter("is_product_request", "eq", kind === "product");
   }
-  if (q) {
+  if (orderNumber) {
+    query = query.filter("order_number", "eq", orderNumber);
+  } else if (q) {
     const terms = searchColumns[resource].map(
       (column) => `${column}.ilike.%${q}%`,
     );
@@ -293,8 +338,47 @@ export async function getCms(request: Request, path: string[]) {
       lastBatchSize = batch.data.length;
     }
   }
+  // Both the regular order list and the payment-filtered RPC return order rows.
+  const customerIds =
+    resource === "orders"
+      ? [
+          ...new Set(
+            records.flatMap(({ user_id }) =>
+              typeof user_id === "string" ? [user_id] : [],
+            ),
+          ),
+        ]
+      : [];
+  const customers = customerIds.length
+    ? await supabase.from("users").select("id,image_url").in("id", customerIds)
+    : null;
+  checkDatabase(customers?.error ?? null);
+  const customerProfiles = new Map(
+    customers?.data?.map(({ id, image_url }) => [id, { image_url }]),
+  );
   const rows = records.map((row) => {
     if ("reference_image_url" in row) row.reference_image_url = null;
+    if (resource === "orders") {
+      return {
+        ...row,
+        customer_profile:
+          typeof row.user_id === "string"
+            ? (customerProfiles.get(row.user_id) ?? null)
+            : null,
+      };
+    }
+    if (resource === "payments") {
+      const { order, ...payment } = row;
+      const purchase =
+        order && typeof order === "object" && !Array.isArray(order)
+          ? order
+          : null;
+      return {
+        ...payment,
+        order_number: purchase?.order_number ?? null,
+        sender_profile: purchase?.customer ?? null,
+      };
+    }
     return row;
   });
   return {
@@ -423,6 +507,14 @@ export async function writeCms(request: Request, path: string[]) {
         p_status: input.status,
         p_reason: input.reason,
       });
+      if (
+        result.error?.code === "23514" &&
+        result.error.message === "Full verified payment is required"
+      )
+        throw new CmsError(
+          409,
+          "Verify the full payment before marking the order delivered.",
+        );
       checkDatabase(result.error);
       break;
     }

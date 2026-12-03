@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import DownloadReceiptButton from "@/components/orders/DownloadReceiptButton";
 import { statuses } from "@/components/orders/data";
 import type { getCustomerOrders } from "@/lib/customer-orders";
 interface OrderTrackingProps {
@@ -82,9 +83,17 @@ export default function OrderTracking({ result }: OrderTrackingProps) {
                       Reason: {order.status_reason}
                     </p>
                   )}
-                  <p className="mt-3 text-xs text-[#95778c]">
-                    Last updated {date.format(new Date(order.updated_at))}
-                  </p>
+                  <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
+                    <p className="text-xs text-[#95778c]">
+                      Last updated {date.format(new Date(order.updated_at))}
+                    </p>
+                    <div className="ml-auto max-w-full text-right">
+                      <DownloadReceiptButton
+                        orderId={order.id}
+                        scope="customer"
+                      />
+                    </div>
+                  </div>
                 </li>
               );
             })}

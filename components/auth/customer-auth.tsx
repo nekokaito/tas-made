@@ -27,7 +27,7 @@ export default function CustomerAuth({
 }: {
   mode: "login" | "signup";
   initialError?: string;
-  successPath?: "/checkout" | "/profile";
+  successPath?: "/checkout" | `/checkout?${string}` | "/profile";
 }) {
   const signup = mode === "signup";
   const router = useRouter();

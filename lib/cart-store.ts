@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import type { Product } from "@/types/product";
+import type { CheckoutOrder } from "@/lib/checkout-payment";
 
 export type CartItem = {
   product: Product;
@@ -13,6 +14,7 @@ type CartStore = {
   addCustomOrderItem: (product: Product) => void;
   changeQuantity: (productId: string, amount: number) => void;
   removeItem: (productId: string) => void;
+  consumeCheckout: (purchased: CheckoutOrder["items"]) => void;
 };
 
 export const selectCartItemCount = (state: CartStore) =>
@@ -77,6 +79,22 @@ export const useCartStore = create<CartStore>()(
             (item) =>
               item.product.id !== productId || !!item.product.customOrderId,
           ),
+        })),
+
+      consumeCheckout: (purchased) =>
+        set((state) => ({
+          items: state.items
+            .map((item) => {
+              const matched = purchased.find(({ productId, customOrderId }) =>
+                item.product.customOrderId
+                  ? customOrderId === item.product.customOrderId
+                  : productId === item.product.id,
+              );
+              return matched
+                ? { ...item, quantity: item.quantity - matched.quantity }
+                : item;
+            })
+            .filter((item) => item.quantity > 0),
         })),
     }),
     {

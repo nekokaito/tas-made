@@ -1,6 +1,15 @@
 "use client";
 import { notifySessionChanged } from "./session-store";
 
+export class AuthRequestError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
 export async function authRequest<T>(
   path: string,
   options: RequestInit = {},
@@ -19,7 +28,8 @@ export async function authRequest<T>(
   )
     notifySessionChanged();
   if (!response.ok)
-    throw new Error(
+    throw new AuthRequestError(
+      response.status,
       data.error || "We couldn't complete that request. Please try again.",
     );
   return data as T;

@@ -6,7 +6,12 @@ import { ReferenceImageViewer } from "./reference-image-viewer";
 import SiteLoader from "@/components/shared/site-loader";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import {
   Pencil,
   Plus,
@@ -39,6 +44,14 @@ import { RequestProduct } from "./request-product";
 import { CustomRequestCards } from "./custom-request-cards";
 import CustomRequestThumbnail from "./CustomRequestThumbnail";
 import { CustomerCards } from "./customer-cards";
+import PaymentCards from "@/components/cms/PaymentCards";
+import PaymentOrderLink from "@/components/cms/PaymentOrderLink";
+import PaymentSender from "@/components/cms/PaymentSender";
+import PaymentStatus from "@/components/cms/PaymentStatus";
+import OrderCustomer from "@/components/cms/OrderCustomer";
+import OrderCards from "@/components/cms/OrderCards";
+import DownloadReceiptButton from "@/components/orders/DownloadReceiptButton";
+import OrderStatus from "@/components/cms/OrderStatus";
 import {
   ApiError,
   cmsApi,
@@ -47,6 +60,7 @@ import {
   display,
   label,
   labels,
+  orderStatusLabel,
   type CmsDetail,
   type CmsList,
   type CmsRow,
@@ -82,7 +96,15 @@ const columns: Record<string, string[]> = {
     "status",
     "created_at",
   ],
-  payments: ["provider", "transaction_id", "amount", "status", "created_at"],
+  payments: [
+    "provider",
+    "order_number",
+    "sender_number",
+    "transaction_id",
+    "amount",
+    "status",
+    "created_at",
+  ],
   "payment-methods": [
     "provider",
     "account_name",
@@ -215,17 +237,38 @@ function Details({
       )}
       <dl className="grid gap-3 text-sm">
         {detailKeys
-          .filter((key) => row[key] !== null && row[key] !== undefined)
+          .filter(
+            (key) =>
+              row[key] !== null &&
+              row[key] !== undefined &&
+              (section !== "orders" || key !== "customer_phone"),
+          )
           .map((key) => (
             <div key={key} className="grid gap-1 sm:grid-cols-[150px_1fr]">
               <dt className="text-muted-foreground">
-                {key === "product_code" ? "Product ID" : label(key)}
+                {key === "product_code"
+                  ? "Product ID"
+                  : section === "payments" && key === "sender_number"
+                    ? "Sent by"
+                    : section === "orders" && key === "customer_name"
+                      ? "Customer"
+                      : section === "orders" && key === "status_reason"
+                        ? "Cancellation reason"
+                        : label(key)}
               </dt>
               <dd className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]">
                 {section === "custom-orders" && key === "status" ? (
                   <CustomRequestStatus status={row[key]} />
                 ) : section === "custom-orders" && key === "product_code" ? (
                   display(requestProductCode(row, related?.product), key)
+                ) : section === "payments" && key === "sender_number" ? (
+                  <PaymentSender payment={row} />
+                ) : section === "payments" && key === "status" ? (
+                  <PaymentStatus status={row[key]} />
+                ) : section === "orders" && key === "customer_name" ? (
+                  <OrderCustomer order={row} profile={related?.customer} />
+                ) : section === "orders" && key === "status" ? (
+                  <OrderStatus status={row[key]} />
                 ) : (
                   display(row[key], key)
                 )}
@@ -236,8 +279,9 @@ function Details({
       {related &&
         Object.entries(related).map(([key, value]) => {
           if (
-            section === "custom-orders" &&
-            ["customer", "product"].includes(key)
+            (section === "custom-orders" &&
+              ["customer", "product"].includes(key)) ||
+            (section === "orders" && key === "customer")
           )
             return null;
           const records = Array.isArray(value)
@@ -294,7 +338,19 @@ function Details({
                             {label(field)}
                           </dt>
                           <dd className="max-w-full [overflow-wrap:anywhere]">
-                            {display(record[field], field)}
+                            {section === "payments" &&
+                            key === "order" &&
+                            field === "order_number" ? (
+                              <PaymentOrderLink orderNumber={record[field]} />
+                            ) : key === "payments" && field === "status" ? (
+                              <PaymentStatus status={record[field]} />
+                            ) : field === "status" &&
+                              (key === "orders" ||
+                                (section === "payments" && key === "order")) ? (
+                              <OrderStatus status={record.status} />
+                            ) : (
+                              display(record[field], field)
+                            )}
                           </dd>
                         </div>
                       ))}
@@ -325,11 +381,11 @@ function Dashboard({ analytics = false }: { analytics?: boolean }) {
     customers: "Registered customers",
     active_products: "Active products",
     pending_orders: "Pending orders",
-    completed_orders: "Completed orders",
-    not_completed_orders: "Not completed orders",
+    completed_orders: "Delivered orders",
+    not_completed_orders: "Cancelled orders",
     pending_requests: "Pending custom requests",
     pending_payments: "Payments awaiting verification",
-    paid_unsuccessful_orders: "Paid unsuccessful orders · manual resolution",
+    paid_unsuccessful_orders: "Paid cancelled orders · manual resolution",
     page_views: "Page views · selected dates",
     sessions: "Approximate unique sessions · selected dates",
     verified_gross_receipts: "Verified gross receipts (BDT) · selected dates",
@@ -401,11 +457,16 @@ function Dashboard({ analytics = false }: { analytics?: boolean }) {
   );
 }
 
-export function CmsModule({ section }: { section: string }) {
+interface CmsModuleProps {
+  section: string;
+  orderSearch?: string;
+}
+
+export function CmsModule({ section, orderSearch = "" }: CmsModuleProps) {
   const router = useRouter();
   const cache = useQueryClient();
-  const [search, setSearch] = useState("");
-  const [q, setQ] = useState("");
+  const [search, setSearch] = useState(orderSearch);
+  const [q, setQ] = useState(orderSearch);
   const [status, setStatus] = useState("");
   const [sort, setSort] = useState("newest");
   const [page, setPage] = useState(1);
@@ -422,15 +483,18 @@ export function CmsModule({ section }: { section: string }) {
   const [notice, setNotice] = useState("");
   const [productDraft, setProductDraft] = useState<ProductDraft | null>(null);
   useEffect(() => {
+    if (search === q) return;
     const timer = setTimeout(() => {
       setQ(search);
       setPage(1);
     }, 350);
     return () => clearTimeout(timer);
-  }, [search]);
+  }, [q, search]);
   const listing = Object.hasOwn(columns, section);
   const params = new URLSearchParams({
-    q,
+    ...(orderSearch && q === orderSearch
+      ? { orderNumber: orderSearch }
+      : { q }),
     status,
     sort,
     ...(section !== "custom-orders" && { page: String(page) }),
@@ -442,8 +506,10 @@ export function CmsModule({ section }: { section: string }) {
   }).toString();
   const list = useQuery({
     queryKey: ["cms", section, params],
-    queryFn: () => cmsApi<CmsList>(`${section}?${params}`),
+    queryFn: ({ signal }) =>
+      cmsApi<CmsList>(`${section}?${params}`, { signal }),
     enabled: listing,
+    placeholderData: keepPreviousData,
   });
   const profile = useQuery({
     queryKey: ["cms", "profile"],
@@ -457,9 +523,9 @@ export function CmsModule({ section }: { section: string }) {
   });
   const detail = useQuery({
     queryKey: ["cms", section, "detail", selected?.row?.id],
-    queryFn: () => cmsApi<CmsDetail>(`${section}/${selected!.row!.id}`),
+    queryFn: ({ signal }) =>
+      cmsApi<CmsDetail>(`${section}/${selected!.row!.id}`, { signal }),
     enabled: !!selected?.row,
-    staleTime: Infinity,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
@@ -531,14 +597,12 @@ export function CmsModule({ section }: { section: string }) {
     ["products", "categories", "users", "payment-methods"].includes(section) ||
     (["orders", "payments", "custom-orders"].includes(section) &&
       row.status === "pending");
-  const row = detail.data?.record || null;
+  const row =
+    detail.data && section === "payments"
+      ? { ...detail.data.record, sender_profile: selected?.row?.sender_profile }
+      : (detail.data?.record ?? null);
   const open = (record: CmsRow | null, mode: "view" | "edit") => {
     mutation.reset();
-    if (record)
-      cache.removeQueries({
-        queryKey: ["cms", section, "detail", record.id],
-        exact: true,
-      });
     setSelected({ row: record, mode });
   };
   const title = labels[section];
@@ -558,9 +622,15 @@ export function CmsModule({ section }: { section: string }) {
           aria-label={
             section === "users"
               ? undefined
-              : `Edit ${String(record.name ?? record.order_number ?? title)}`
+              : `${section === "orders" ? "Update status for" : "Edit"} ${String(record.name ?? record.order_number ?? title)}`
           }
-          title={section === "users" ? undefined : "Edit"}
+          title={
+            section === "users"
+              ? undefined
+              : section === "orders"
+                ? "Update status"
+                : "Edit"
+          }
           onClick={() => open(record, "edit")}
         >
           {section === "users" ? (
@@ -572,10 +642,17 @@ export function CmsModule({ section }: { section: string }) {
           ) : (
             <>
               <Pencil aria-hidden="true" className="size-4" />
-              {section === "custom-orders" ? "Review" : "Edit"}
+              {section === "custom-orders"
+                ? "Review"
+                : section === "orders"
+                  ? "Update status"
+                  : "Edit"}
             </>
           )}
         </Button>
+      )}
+      {section === "orders" && (
+        <DownloadReceiptButton orderId={record.id} scope="cms" />
       )}
       {section === "products" && (
         <Button
@@ -746,7 +823,9 @@ export function CmsModule({ section }: { section: string }) {
                 <option value="">All statuses</option>
                 {filters[section].map((option) => (
                   <option key={option} value={option}>
-                    {label(option)}
+                    {section === "orders"
+                      ? orderStatusLabel(option)
+                      : label(option)}
                   </option>
                 ))}
               </select>
@@ -815,7 +894,7 @@ export function CmsModule({ section }: { section: string }) {
             )}
           </div>
           {list.isPending && (
-            <SiteLoader label={`Loading ${title.toLowerCase()}…`} />
+            <SiteLoader label={`Loading ${title.toLowerCase()}…`} inline />
           )}
           {list.isError && (
             <div className="p-5">
@@ -904,9 +983,27 @@ export function CmsModule({ section }: { section: string }) {
                   renderActions={renderActions}
                 />
               )}
+              {section === "payments" && list.data.rows.length > 0 && (
+                <PaymentCards
+                  rows={list.data.rows}
+                  renderActions={renderActions}
+                />
+              )}
+              {section === "orders" && list.data.rows.length > 0 && (
+                <OrderCards
+                  rows={list.data.rows}
+                  renderActions={renderActions}
+                />
+              )}
               <div
                 className={
-                  ["products", "custom-orders", "users"].includes(section)
+                  [
+                    "products",
+                    "custom-orders",
+                    "users",
+                    "payments",
+                    "orders",
+                  ].includes(section)
                     ? "hidden overflow-x-auto md:block"
                     : "overflow-x-auto"
                 }
@@ -922,12 +1019,16 @@ export function CmsModule({ section }: { section: string }) {
                         >
                           {key === "product_code"
                             ? "Product ID"
-                            : [
-                                  "image_url",
-                                  "reference_image_public_id",
-                                ].includes(key)
-                              ? "Image"
-                              : label(key)}
+                            : key === "sender_number"
+                              ? "Sent by"
+                              : section === "orders" && key === "customer_name"
+                                ? "Customer"
+                                : [
+                                      "image_url",
+                                      "reference_image_public_id",
+                                    ].includes(key)
+                                  ? "Image"
+                                  : label(key)}
                         </th>
                       ))}
                       <th className="px-5 py-4" scope="col">
@@ -978,6 +1079,21 @@ export function CmsModule({ section }: { section: string }) {
                                   No image
                                 </span>
                               )
+                            ) : section === "payments" &&
+                              key === "order_number" ? (
+                              <PaymentOrderLink
+                                orderNumber={record.order_number}
+                              />
+                            ) : section === "payments" &&
+                              key === "sender_number" ? (
+                              <PaymentSender payment={record} />
+                            ) : section === "payments" && key === "status" ? (
+                              <PaymentStatus status={record[key]} />
+                            ) : section === "orders" &&
+                              key === "customer_name" ? (
+                              <OrderCustomer order={record} />
+                            ) : section === "orders" && key === "status" ? (
+                              <OrderStatus status={record[key]} />
                             ) : key === "product_code" ? (
                               <span className="block max-w-40 break-all font-mono text-xs text-muted-foreground">
                                 {display(
@@ -987,7 +1103,9 @@ export function CmsModule({ section }: { section: string }) {
                                   key,
                                 )}
                                 {record.is_product_request === true && (
-                                  <span className="block font-sans">Product request</span>
+                                  <span className="block font-sans">
+                                    Product request
+                                  </span>
                                 )}
                               </span>
                             ) : (
@@ -1018,7 +1136,8 @@ export function CmsModule({ section }: { section: string }) {
               {section !== "custom-orders" && (
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t p-4 text-xs text-muted-foreground">
                   <span>
-                    {list.data.total.toLocaleString()} records · page {page} of{" "}
+                    {list.data.total.toLocaleString()} records · page{" "}
+                    {list.data.page} of{" "}
                     {Math.max(1, Math.ceil(list.data.total / 20))}
                   </span>
                   <div className="flex flex-wrap gap-2">
@@ -1053,7 +1172,7 @@ export function CmsModule({ section }: { section: string }) {
       >
         <DialogContent
           className={
-            ["custom-orders", "users"].includes(section)
+            ["custom-orders", "users", "orders"].includes(section)
               ? "p-4 sm:p-6"
               : undefined
           }
@@ -1065,12 +1184,18 @@ export function CmsModule({ section }: { section: string }) {
           }}
         >
           <DialogTitle className="text-xl font-semibold">
-            {selected?.mode === "edit"
-              ? selected.row
-                ? "Edit"
-                : "Add"
-              : "View"}{" "}
-            {section === "users" ? "customer" : title.toLowerCase()}
+            {section === "orders" && selected?.mode === "edit" ? (
+              "Update order status"
+            ) : (
+              <>
+                {selected?.mode === "edit"
+                  ? selected.row
+                    ? "Edit"
+                    : "Add"
+                  : "View"}{" "}
+                {section === "users" ? "customer" : title.toLowerCase()}
+              </>
+            )}
           </DialogTitle>
           <DialogDescription className="mt-2 text-sm text-muted-foreground">
             {selected?.mode === "view"
@@ -1079,9 +1204,13 @@ export function CmsModule({ section }: { section: string }) {
                 ? "Your draft is kept when you close this dialog while staying on this page."
                 : "Review your changes before saving."}
           </DialogDescription>
-          {selected?.row && detail.isPending && (
-            <SiteLoader label="Loading details…" compact />
-          )}
+          {selected?.row &&
+            (detail.isPending ||
+              (selected.mode === "edit" && detail.isFetching)) && (
+              <p role="status" className="mt-4 text-sm text-muted-foreground">
+                Loading details…
+              </p>
+            )}
           {selected?.row && detail.isError && (
             <div className="mt-4">
               <Failure
@@ -1097,38 +1226,42 @@ export function CmsModule({ section }: { section: string }) {
               section={section}
             />
           )}
-          {selected?.mode === "edit" && (!selected.row || row) && (
-            <>
-              {row &&
-                ["orders", "payments", "custom-orders"].includes(section) && (
-                  <Details
-                    row={row}
-                    related={detail.data?.related}
+          {selected?.mode === "edit" &&
+            (!selected.row ||
+              (row && !detail.isFetching && !detail.isError)) && (
+              <>
+                {row &&
+                  ["orders", "payments", "custom-orders"].includes(section) && (
+                    <Details
+                      row={row}
+                      related={detail.data?.related}
+                      section={section}
+                    />
+                  )}
+                {row && !editable(row) ? (
+                  <p role="status" className="mt-4 text-sm">
+                    This record is already finalized. Reload the list to see its
+                    current status.
+                  </p>
+                ) : (
+                  <CmsForm
+                    key={row?.id || "new"}
                     section={section}
+                    row={row}
+                    draft={section === "products" && !row ? productDraft : null}
+                    onDraftChange={
+                      section === "products" && !row
+                        ? setProductDraft
+                        : undefined
+                    }
+                    busy={mutation.isPending}
+                    error={mutation.error?.message || ""}
+                    onCancel={() => setSelected(null)}
+                    onSubmit={(data) => mutation.mutate({ data, row })}
                   />
                 )}
-              {row && !editable(row) ? (
-                <p role="status" className="mt-4 text-sm">
-                  This record is already finalized. Reload the list to see its
-                  current status.
-                </p>
-              ) : (
-                <CmsForm
-                  key={row?.id || "new"}
-                  section={section}
-                  row={row}
-                  draft={section === "products" && !row ? productDraft : null}
-                  onDraftChange={
-                    section === "products" && !row ? setProductDraft : undefined
-                  }
-                  busy={mutation.isPending}
-                  error={mutation.error?.message || ""}
-                  onCancel={() => setSelected(null)}
-                  onSubmit={(data) => mutation.mutate({ data, row })}
-                />
-              )}
-            </>
-          )}
+              </>
+            )}
         </DialogContent>
       </Dialog>
       <AlertDialog

@@ -131,7 +131,7 @@ export function CmsForm({
     section === "custom-orders"
       ? "quoted"
       : section === "orders"
-        ? "completed"
+        ? ""
         : "verified",
   );
   const changeTags = (nextTags: string[], input: string, error = "") => {
@@ -605,23 +605,29 @@ export function CmsForm({
         )}
         {["custom-orders", "orders", "payments"].includes(section) && (
           <>
-            <Field title="Decision">
+            <Field title={section === "orders" ? "Order status" : "Decision"}>
               <select
                 className={control}
                 value={action}
                 onChange={(event) => setAction(event.target.value)}
+                required={section === "orders"}
               >
                 {section === "custom-orders" ? (
                   <>
                     <option value="quoted">
-                      {row?.is_product_request ? "Approve and send quote" : "Issue quote"}
+                      {row?.is_product_request
+                        ? "Approve and send quote"
+                        : "Issue quote"}
                     </option>
                     <option value="rejected">Reject request</option>
                   </>
                 ) : section === "orders" ? (
                   <>
-                    <option value="completed">Complete order</option>
-                    <option value="not_completed">Not completed</option>
+                    <option value="" disabled>
+                      Select a status
+                    </option>
+                    <option value="completed">Mark delivered</option>
+                    <option value="not_completed">Cancel order</option>
                   </>
                 ) : (
                   <>
@@ -643,23 +649,27 @@ export function CmsForm({
                 />
               </Field>
             )}
-            <Field
-              title={
-                action === "rejected" || action === "not_completed"
-                  ? "Reason (required)"
-                  : section === "custom-orders"
-                    ? "Review note for customer (optional)"
-                    : "Note (optional)"
-              }
-            >
-              <textarea
-                className={control}
-                name="reason"
-                rows={3}
-                maxLength={5000}
-                required={action === "rejected" || action === "not_completed"}
-              />
-            </Field>
+            {(section !== "orders" || action === "not_completed") && (
+              <Field
+                title={
+                  section === "orders"
+                    ? "Cancellation reason (required)"
+                    : action === "rejected"
+                      ? "Reason (required)"
+                      : section === "custom-orders"
+                        ? "Review note for customer (optional)"
+                        : "Note (optional)"
+                }
+              >
+                <textarea
+                  className={control}
+                  name="reason"
+                  rows={3}
+                  maxLength={5000}
+                  required={action === "rejected" || action === "not_completed"}
+                />
+              </Field>
+            )}
             {section === "payments" && action === "verified" && (
               <Check
                 name="confirmed"
@@ -669,9 +679,8 @@ export function CmsForm({
             )}
             {section === "orders" && (
               <p className="text-xs leading-5 text-muted-foreground">
-                Completion requires full verified payment. A closed order cannot
-                be reopened here. Paid unsuccessful orders need manual
-                resolution.
+                Verify the full payment before marking an order delivered.
+                Resolve any verified payment on a cancelled order manually.
               </p>
             )}
             {section === "custom-orders" && (
@@ -702,12 +711,13 @@ export function CmsForm({
           onClick={onCancel}
           disabled={busy}
         >
-          {onDraftChange ? "Close" : "Cancel"}
+          {onDraftChange || section === "orders" ? "Close" : "Cancel"}
         </Button>
         <Button
           type="submit"
           disabled={
             busy ||
+            (section === "orders" && !action) ||
             (section === "products" &&
               (!categories.data?.length || categories.isError))
           }

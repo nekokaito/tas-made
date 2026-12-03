@@ -117,7 +117,6 @@ export type Database = {
           user_id: string;
           admin_id: string | null;
           reference_product_id: string | null;
-          is_product_request: boolean;
           title: string;
           description: string;
           reference_image_url: string | null;
@@ -130,13 +129,13 @@ export type Database = {
           accepted_at: string | null;
           updated_at: string;
           product_code: string;
+          is_product_request: boolean;
         };
         Insert: {
           id?: string;
           user_id: string;
           admin_id?: string | null;
           reference_product_id?: string | null;
-          is_product_request?: boolean;
           title: string;
           description: string;
           reference_image_url?: string | null;
@@ -149,6 +148,7 @@ export type Database = {
           accepted_at?: string | null;
           updated_at?: string;
           product_code?: string;
+          is_product_request?: boolean;
         };
         Update: Partial<
           Database["public"]["Tables"]["custom_orders"]["Insert"]
@@ -325,6 +325,8 @@ export type Database = {
           stock_released: boolean;
           created_at: string;
           updated_at: string;
+          customer_email: string | null;
+          checkout_payment_method_id: string | null;
         };
         Insert: {
           id?: string;
@@ -343,6 +345,8 @@ export type Database = {
           stock_released?: boolean;
           created_at?: string;
           updated_at?: string;
+          customer_email?: string | null;
+          checkout_payment_method_id?: string | null;
         };
         Update: Partial<Database["public"]["Tables"]["orders"]["Insert"]>;
         Relationships: [
@@ -351,6 +355,13 @@ export type Database = {
             columns: ["admin_id"];
             isOneToOne: false;
             referencedRelation: "admins";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "orders_checkout_payment_method_id_fkey";
+            columns: ["checkout_payment_method_id"];
+            isOneToOne: false;
+            referencedRelation: "payment_methods";
             referencedColumns: ["id"];
           },
           {
@@ -678,8 +689,13 @@ export type Database = {
         };
         Returns: undefined;
       };
+      customer_checkout_status: {
+        Args: { p_id: string | null };
+        Returns: Json;
+      };
+      customer_order_receipt: { Args: { p_id: string | null }; Returns: Json };
       customer_request_product: {
-        Args: { p_product_id: string };
+        Args: { p_product_id: string | null };
         Returns: string;
       };
       customer_review_quote: {
@@ -691,6 +707,24 @@ export type Database = {
           p_image_url: string | null;
           p_public_id: string | null;
           p_expected: string | null;
+        };
+        Returns: string;
+      };
+      customer_start_checkout: {
+        Args: {
+          p_id: string | null;
+          p_delivery: Json | null;
+          p_items: Json | null;
+          p_total: number | null;
+        };
+        Returns: string;
+      };
+      customer_submit_checkout_payment: {
+        Args: {
+          p_id: string | null;
+          p_submission_id: string | null;
+          p_sender: string | null;
+          p_transaction: string | null;
         };
         Returns: string;
       };

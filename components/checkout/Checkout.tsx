@@ -16,21 +16,36 @@ import {
   deliveryZones,
   type DeliveryZone,
 } from "@/lib/checkout";
+import {
+  formatCheckoutPrice as formatPrice,
+  type checkoutStart,
+} from "@/lib/checkout-payment";
 import styles from "./checkout.module.css";
 
 interface CheckoutProps {
   contact: { name: string; phone: string; email: string };
+  startingPayment: boolean;
+  paymentError?: string;
+  paymentLogin?: string;
+  beginPayment: (
+    delivery: z.output<typeof deliveryDetails>,
+    items: z.input<typeof checkoutStart>["items"],
+    total: number,
+  ) => void;
 }
-
-const currency = new Intl.NumberFormat("en-BD", { maximumFractionDigits: 2 });
-const formatPrice = (amount: number) => `৳${currency.format(amount)}`;
 
 const subscribeToBagHydration = (listener: () => void) =>
   useCartStore.persist?.onFinishHydration(listener) ?? (() => {});
 const isBagHydrated = () => useCartStore.persist?.hasHydrated() ?? true;
 const isServerBagHydrated = () => false;
 
-export default function Checkout({ contact }: CheckoutProps) {
+export default function Checkout({
+  contact,
+  startingPayment,
+  paymentError,
+  paymentLogin,
+  beginPayment,
+}: CheckoutProps) {
   const hydrated = useSyncExternalStore(
     subscribeToBagHydration,
     isBagHydrated,
@@ -212,12 +227,10 @@ export default function Checkout({ contact }: CheckoutProps) {
                   .join(" · ")}
               </p>
             </div>
-            <p className={styles.note}>
-              Order placement and payment are currently unavailable.
-            </p>
             <Button
               type="button"
               variant="outline"
+              disabled={startingPayment}
               onClick={() => {
                 setReview(null);
                 requestAnimationFrame(() => nameInput.current?.focus());
@@ -267,6 +280,41 @@ export default function Checkout({ contact }: CheckoutProps) {
             <dd>{formatPrice(bill.total)}</dd>
           </div>
         </dl>
+        {review && (
+          <>
+            {paymentError && (
+              <p className={styles.error} role="alert">
+                {paymentError}
+              </p>
+            )}
+            {paymentLogin && (
+              <Link href={paymentLogin} className={styles.login}>
+                Log in again
+              </Link>
+            )}
+            <Button
+              type="button"
+              className={styles.action}
+              disabled={startingPayment}
+              onClick={() =>
+                beginPayment(
+                  review,
+                  items.map(({ product, quantity }) => ({
+                    product_id: product.customOrderId ? undefined : product.id,
+                    custom_order_id: product.customOrderId,
+                    quantity,
+                  })),
+                  Math.round(
+                    (subtotal + deliveryZones[review.zone].charge) * 100,
+                  ) / 100,
+                )
+              }
+            >
+              {startingPayment ? "Preparing your order…" : "How to pay"}{" "}
+              <ArrowRight aria-hidden="true" />
+            </Button>
+          </>
+        )}
       </aside>
     </div>
   );

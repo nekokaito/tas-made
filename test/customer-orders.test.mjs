@@ -14,6 +14,7 @@ const order = {
   total_amount: 450,
   status: "pending",
   status_reason: null,
+  checkout_payment_method_id: "payment-method-1",
   created_at: "2026-11-30T00:00:00Z",
   updated_at: "2026-11-30T01:00:00Z",
 };
@@ -77,6 +78,9 @@ test("orders are restricted to the current customer and track actual statuses", 
     expect(markup).toContain("Order tracking");
     expect(markup).toContain("TAS-001");
     expect(markup).toContain(label);
+    expect(markup).toContain("Download receipt");
+    expect(markup).toContain("ml-auto max-w-full text-right");
+    expect(markup).not.toContain("View payment details");
     expect(markup.includes("Reason:")).toBe(status === "not_completed");
   }
   expect(

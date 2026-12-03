@@ -101,3 +101,16 @@ export function label(key: string) {
     key.replace(/_/g, " ").replace(/^./, (char) => char.toUpperCase())
   );
 }
+
+export function orderStatusLabel(status: Json | undefined) {
+  switch (status) {
+    case "pending":
+      return "Pending";
+    case "completed":
+      return "Delivered";
+    case "not_completed":
+      return "Cancelled";
+    default:
+      return display(status, "status");
+  }
+}

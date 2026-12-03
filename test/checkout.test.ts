@@ -5,6 +5,7 @@ import {
   checkoutBill,
   deliveryDetails,
 } from "@/lib/checkout";
+import { checkoutPayment, checkoutReturnPath } from "@/lib/checkout-payment";
 
 const delivery = {
   name: "  Tas Customer  ",
@@ -12,6 +13,29 @@ const delivery = {
   email: "customer@example.com",
   address: "  10 Road, Block A  ",
 };
+
+test("bKash details normalize retry inputs and checkout login accepts only order IDs", () => {
+  const id = "94308d15-8af4-4ed0-9c61-86e5d56b23e7";
+  const input = { id, sender: " 01700000000 ", transaction: " ab124 " };
+  assert.deepEqual(checkoutPayment.parse(input), {
+    id,
+    sender: "01700000000",
+    transaction: "AB124",
+  });
+  assert.equal(
+    checkoutPayment.safeParse({ ...input, sender: "0170000000" }).success,
+    false,
+  );
+  assert.equal(
+    checkoutPayment.safeParse({ ...input, amount: 1 }).success,
+    false,
+  );
+  assert.equal(checkoutReturnPath(id, undefined), `/checkout?order=${id}`);
+  assert.equal(
+    checkoutReturnPath("//other.site", id),
+    `/checkout?attempt=${id}`,
+  );
+});
 
 test("the district list includes all 64 unique districts, including Dhaka", () => {
   assert.equal(new Set(bangladeshDistricts).size, 64);

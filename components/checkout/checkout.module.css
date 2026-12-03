@@ -241,9 +241,67 @@
   white-space: pre-wrap;
 }
 
-.note {
+.reference {
+  display: grid;
+  gap: 4px;
   color: #6d4f64;
   font-size: 0.88rem;
+}
+
+.receiving,
+.paymentForm {
+  width: 100%;
+}
+
+.receiving {
+  border: 1px solid #e9d7e3;
+  border-radius: 16px;
+  padding: 14px;
+  background: #f7e9f2;
+}
+
+.receiving h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+}
+
+.bkashLogo {
+  flex: none;
+  border-radius: 50%;
+  background: #865170;
+}
+
+.receiving dl {
+  display: grid;
+  gap: 8px;
+  margin-top: 9px;
+  font-size: 0.88rem;
+}
+
+.receiving dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.paymentForm .fields {
+  margin-top: 0;
+}
+
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+.login {
+  display: inline-block;
+  margin: 12px;
+  text-decoration: underline;
 }
 
 .empty {
