@@ -1,9 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import {
-  requireCustomer,
-  checkAuthError,
-  signOutCustomer,
-} from "@/lib/auth/customer";
+import { checkAuthError, signOutCustomer } from "@/lib/auth/customer";
 import { AuthError, authEndpoint, readJson, sameOrigin } from "@/lib/auth/http";
 import { customerSignupInput } from "@/lib/auth/schemas";
 
@@ -14,7 +10,7 @@ export async function POST(request: Request) {
     if (!sameOrigin(request))
       throw new AuthError(403, "Invalid request origin.");
     const input = customerSignupInput.parse(await readJson(request));
-    const supabase = await createClient();
+    const supabase = await createClient("customer", { persistCookies: false });
     const result = await supabase.auth.signUp({
       email: input.email,
       password: input.password,
@@ -32,15 +28,11 @@ export async function POST(request: Request) {
       return { confirmationRequired: true };
     checkAuthError(result.error);
     if (result.data.session) {
-      try {
-        return {
-          confirmationRequired: false,
-          customer: (await requireCustomer(supabase)).customer,
-        };
-      } catch (error) {
-        await signOutCustomer(supabase);
-        throw error;
-      }
+      await signOutCustomer(supabase);
+      throw new AuthError(
+        503,
+        "Email verification is unavailable. Please contact the store for help.",
+      );
     }
     return { confirmationRequired: true };
   });

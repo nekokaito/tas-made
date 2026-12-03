@@ -5,6 +5,7 @@ export class AuthRequestError extends Error {
   constructor(
     public readonly status: number,
     message: string,
+    public readonly code?: string,
   ) {
     super(message);
   }
@@ -20,17 +21,18 @@ export async function authRequest<T>(
   });
   const data = await response.json();
   if (
-    response.status === 401 ||
+    (response.status === 401 && path !== "recovery") ||
     (response.ok &&
-      ["session", "signup"].includes(path) &&
-      options.method &&
-      options.method !== "GET")
+      ((path === "session" &&
+        ["POST", "DELETE"].includes(options.method ?? "")) ||
+        (path === "verification" && options.method === "PUT")))
   )
     notifySessionChanged();
   if (!response.ok)
     throw new AuthRequestError(
       response.status,
       data.error || "We couldn't complete that request. Please try again.",
+      data.code,
     );
   return data as T;
 }

@@ -5,7 +5,15 @@ import { CmsError } from "@/lib/cms/errors";
 // Reuse the existing bounded JSON reader and request-origin checks.
 export { readJson } from "@/lib/cms/http";
 export { sameOrigin } from "@/lib/cms/auth";
-export { CmsError as AuthError } from "@/lib/cms/errors";
+export class AuthError extends CmsError {
+  constructor(
+    status: number,
+    message: string,
+    public readonly code?: string,
+  ) {
+    super(status, message);
+  }
+}
 
 export async function authEndpoint(run: () => Promise<unknown>) {
   const headers = { "Cache-Control": "private, no-store", Vary: "Cookie" };
@@ -30,6 +38,7 @@ export async function authEndpoint(run: () => Promise<unknown>) {
       console.error("Customer auth request failed", {
         type: error instanceof Error ? error.name : "UnknownError",
       });
-    return Response.json({ error: message }, { status, headers });
+    const code = error instanceof AuthError ? error.code : undefined;
+    return Response.json({ error: message, code }, { status, headers });
   }
 }

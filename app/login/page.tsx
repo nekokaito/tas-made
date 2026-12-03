@@ -10,6 +10,7 @@ export const metadata: Metadata = {
 interface LoginPageProps {
   searchParams: Promise<{
     error?: string;
+    reset?: string;
     next?: string;
     order?: string;
     attempt?: string;
@@ -17,11 +18,16 @@ interface LoginPageProps {
 }
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {
-  const { error, next, order, attempt } = await searchParams;
+  const { error, reset, next, order, attempt } = await searchParams;
   return (
     <CustomerAuth
       mode="login"
       initialError={loginMessage(error)}
+      initialNotice={
+        reset === "success"
+          ? "Password updated. Log in with your new password."
+          : undefined
+      }
       successPath={
         next === "checkout" ? checkoutReturnPath(order, attempt) : "/profile"
       }

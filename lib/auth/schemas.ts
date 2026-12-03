@@ -26,22 +26,39 @@ export const customerLoginInput = z
   })
   .strict();
 
+const passwordFields = {
+  password: z
+    .string()
+    .min(6, "Use at least 6 characters for your password.")
+    .refine(
+      (value) => new TextEncoder().encode(value).length <= 72,
+      "Keep your password within 72 bytes.",
+    ),
+  confirmPassword: z.string(),
+};
+const passwordMatch = {
+  message: "Your passwords do not match.",
+  path: ["confirmPassword"],
+};
+
 export const customerSignupInput = z
   .object({
     name: z.string().trim().min(1, "Enter your name.").max(160),
     email: customerEmail,
     phone: customerPhone,
-    password: z
-      .string()
-      .min(6, "Use at least 6 characters for your password.")
-      .refine(
-        (value) => new TextEncoder().encode(value).length <= 72,
-        "Keep your password within 72 bytes.",
-      ),
-    confirmPassword: z.string(),
+    ...passwordFields,
   })
   .strict()
-  .refine((input) => input.password === input.confirmPassword, {
-    message: "Your passwords do not match.",
-    path: ["confirmPassword"],
-  });
+  .refine((input) => input.password === input.confirmPassword, passwordMatch);
+
+export const customerResetPasswordInput = z
+  .object({ email: customerEmail, ...passwordFields })
+  .strict()
+  .refine((input) => input.password === input.confirmPassword, passwordMatch);
+
+export const customerOtpEmailInput = z
+  .object({ email: customerEmail })
+  .strict();
+export const customerOtpInput = customerOtpEmailInput.extend({
+  token: z.string().regex(/^[0-9]{6}$/, "Enter the six-digit code."),
+});

@@ -14,22 +14,26 @@ import {
   Flower2,
   Heart,
   LoaderCircle,
-  MailCheck,
   Sparkles,
 } from "lucide-react";
-import { authRequest } from "@/lib/auth/client";
+import { authRequest, AuthRequestError } from "@/lib/auth/client";
+import { OTP_RESEND_COOLDOWN_MS } from "@/lib/auth/otp-cooldown";
+import CustomerEmailFlow from "./CustomerEmailFlow";
 import styles from "./customer-auth.module.css";
 
 export default function CustomerAuth({
   mode,
   initialError = "",
+  initialNotice = "",
   successPath = "/profile",
 }: {
-  mode: "login" | "signup";
+  mode: "login" | "signup" | "recovery";
   initialError?: string;
+  initialNotice?: string;
   successPath?: "/checkout" | `/checkout?${string}` | "/profile";
 }) {
   const signup = mode === "signup";
+  const recovery = mode === "recovery";
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
   const root = useRef<HTMLElement>(null);
@@ -99,6 +103,14 @@ export default function CustomerAuth({
     return () => media.revert();
   }, [mode]);
   const [showPassword, setShowPassword] = useState(false);
+  const [verificationEmail, setVerificationEmail] = useState("");
+  const [prefill, setPrefill] = useState({ name: "", email: "", phone: "" });
+  const [deadlines] = useState(() => new Map<string, number>());
+  const submitting = useRef(false);
+  function finishAuth() {
+    router.replace(successPath);
+    router.refresh();
+  }
   const mutation = useMutation({
     mutationFn: (data: Record<string, FormDataEntryValue | null>) =>
       authRequest<{ confirmationRequired?: boolean }>(
@@ -109,12 +121,35 @@ export default function CustomerAuth({
           body: JSON.stringify(data),
         },
       ),
-    onSuccess: (data) => {
+    onSuccess: (data, values) => {
       form.current?.reset();
-      if (!data.confirmationRequired) {
-        router.replace(successPath);
-        router.refresh();
+      if (data.confirmationRequired) {
+        const email = String(values.email).trim().toLowerCase();
+        deadlines.set(email, Date.now() + OTP_RESEND_COOLDOWN_MS);
+        setPrefill({
+          email,
+          name: String(values.name),
+          phone: String(values.phone),
+        });
+        setVerificationEmail(email);
+      } else {
+        finishAuth();
       }
+    },
+    onError: (error, values) => {
+      if (
+        !(error instanceof AuthRequestError) ||
+        error.code !== "email_not_confirmed" ||
+        signup
+      )
+        return;
+      const email = String(values.email).trim().toLowerCase();
+      setPrefill({ email, name: "", phone: "" });
+      form.current?.reset();
+      setVerificationEmail(email);
+    },
+    onSettled: () => {
+      submitting.current = false;
     },
   });
   const busy =
@@ -175,33 +210,35 @@ export default function CustomerAuth({
           aria-labelledby="auth-title"
         >
           <div className={styles.tabs} aria-label="Customer account">
-            <Link href="/login" aria-current={!signup ? "page" : undefined}>
+            <Link
+              href="/login"
+              aria-current={mode === "login" ? "page" : undefined}
+            >
               Log in
             </Link>
             <Link href="/signup" aria-current={signup ? "page" : undefined}>
               Sign up
             </Link>
           </div>
-          {mutation.data?.confirmationRequired ? (
-            <div className={styles.success} role="status">
-              <MailCheck size={44} aria-hidden="true" />
-              <h1 id="auth-title" className="loubag-font">
-                A little hello
-                <br />
-                in your inbox.
-              </h1>
-              <p>
-                If your email can be registered, a confirmation link will arrive
-                shortly. Check your inbox and spam folder, then come back to log
-                in.
-              </p>
-              <p>
-                Already have an account? Use your existing password to log in.
-              </p>
-              <Link className={styles.submit} href="/login">
-                Go to login <ArrowUpRight size={18} aria-hidden="true" />
-              </Link>
-            </div>
+          {recovery || verificationEmail ? (
+            <CustomerEmailFlow
+              mode={recovery ? "recovery" : "signup"}
+              initialEmail={verificationEmail}
+              deadlines={deadlines}
+              onChangeEmail={
+                recovery
+                  ? undefined
+                  : () => {
+                      mutation.reset();
+                      setVerificationEmail("");
+                    }
+              }
+              onComplete={
+                recovery
+                  ? () => router.replace("/login?reset=success")
+                  : finishAuth
+              }
+            />
           ) : (
             <>
               <div className={styles.formHeading}>
@@ -222,8 +259,9 @@ export default function CustomerAuth({
                 className={styles.form}
                 onSubmit={(event) => {
                   event.preventDefault();
-                  if (busy) return;
+                  if (busy || submitting.current) return;
                   const values = new FormData(event.currentTarget);
+                  submitting.current = true;
                   mutation.mutate({
                     email: values.get("email"),
                     password: values.get("password"),
@@ -244,6 +282,7 @@ export default function CustomerAuth({
                       <input
                         id="customer-name"
                         name="name"
+                        defaultValue={prefill.name}
                         autoComplete="name"
                         placeholder="What should we call you?"
                         maxLength={160}
@@ -256,6 +295,7 @@ export default function CustomerAuth({
                     <input
                       id="customer-email"
                       name="email"
+                      defaultValue={prefill.email}
                       type="email"
                       autoComplete={signup ? "email" : "username"}
                       placeholder="you@example.com"
@@ -269,6 +309,7 @@ export default function CustomerAuth({
                       <input
                         id="customer-phone"
                         name="phone"
+                        defaultValue={prefill.phone}
                         type="tel"
                         autoComplete="tel"
                         placeholder="Your contact number"
@@ -339,6 +380,11 @@ export default function CustomerAuth({
                       {mutation.error?.message || initialError}
                     </p>
                   )}
+                  {initialNotice && (
+                    <p className={styles.flowNotice} role="status">
+                      {initialNotice}
+                    </p>
+                  )}
                   <button
                     type="submit"
                     className={styles.submit}
@@ -364,6 +410,11 @@ export default function CustomerAuth({
                   </button>
                 </fieldset>
               </form>
+              {!signup && (
+                <p className={styles.switchPrompt}>
+                  <Link href="/forgot-password">Forgot your password?</Link>
+                </p>
+              )}
               {signup && (
                 <p className={styles.hint}>
                   You can upload your profile photo after signing in.

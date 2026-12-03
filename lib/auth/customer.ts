@@ -47,7 +47,11 @@ export function checkAuthError(
       "Authentication is unavailable. Please try again.",
     );
   if (error.code === "email_not_confirmed")
-    throw new AuthError(401, "Please confirm your email before signing in.");
+    throw new AuthError(
+      401,
+      "Please confirm your email before signing in.",
+      error.code,
+    );
   throw new AuthError(
     400,
     "Unable to continue with these details. Check your email and password, then try again.",
