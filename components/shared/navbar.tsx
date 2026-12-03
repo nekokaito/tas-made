@@ -7,6 +7,7 @@ import {
   Heart,
   PackageSearch,
   Scissors,
+  Video,
 } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
@@ -33,6 +34,7 @@ export default function Header() {
     { href: "/", icon: Home, label: "Home" },
     { href: "/products", icon: PackageSearch, label: "Products" },
     { href: "/custom-order", icon: Scissors, label: "Custom orders" },
+    { href: "/reels", icon: Video, label: "Reels" },
   ];
 
   return (
@@ -66,6 +68,7 @@ export default function Header() {
                 <NavbarTooltip key={href} label={label}>
                   <Link
                     href={href}
+                    prefetch={href === "/reels" ? false : undefined}
                     aria-label={label}
                     className="relative flex-col items-center gap-1 hidden md:flex"
                   >

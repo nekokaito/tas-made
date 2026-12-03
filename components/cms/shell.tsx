@@ -17,6 +17,7 @@ import {
   Tags,
   UserRound,
   Users,
+  Video,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
@@ -33,6 +34,7 @@ import { cmsApi, labels } from "@/lib/cms/client";
 const routeIcons: Record<string, LucideIcon> = {
   dashboard: LayoutDashboard,
   products: Package,
+  reels: Video,
   categories: Tags,
   users: Users,
   "custom-orders": MessageSquareText,

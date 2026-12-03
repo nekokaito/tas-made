@@ -2,6 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { Json } from "@/types/database";
+import { readCmsReels, writeCmsReel } from "@/lib/reels-data";
 import { requireAdmin, sameOrigin } from "./auth";
 import { checkDatabase, CmsError } from "./errors";
 import { readJson } from "./http";
@@ -51,6 +52,10 @@ const paginationInput = z.coerce.number().int().min(1);
 export async function getCms(request: Request, path: string[]) {
   const { supabase, admin } = await requireAdmin();
   if (path.length > 2) throw new CmsError(404, "Page not found.");
+  if (path[0] === "reels") {
+    if (path.length !== 1) throw new CmsError(404, "Page not found.");
+    return readCmsReels(supabase);
+  }
   const search = new URL(request.url).searchParams;
   if (path[0] === "profile") return { record: admin };
   if (path[0] === "dashboard" || path[0] === "analytics") {
@@ -288,6 +293,7 @@ export async function writeCms(request: Request, path: string[]) {
   const { supabase, admin } = await requireAdmin();
   if (path.length > 2) throw new CmsError(404, "Page not found.");
   const id = path[1] ? uuid.parse(path[1]) : null;
+  if (path[0] === "reels") return writeCmsReel(supabase, request, id);
   if (request.method === "DELETE") {
     if (path[0] !== "categories" || !id)
       throw new CmsError(

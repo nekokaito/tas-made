@@ -4,12 +4,13 @@
   z-index: 60;
   display: grid;
   place-items: center;
-  min-height: 100dvh;
   background: var(--page-background);
   color: #783c5e;
 }
 .mark {
-  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
 }
 .drawing {
   display: block;
@@ -37,19 +38,13 @@
   animation: glimmer 2.4s ease-in-out infinite;
 }
 .label {
-  position: absolute;
-  top: calc(100% + 12px);
-  left: 50%;
-  transform: translateX(-50%);
   font-size: 12px;
   white-space: nowrap;
   color: #95778c;
 }
 .inline {
-  position: static;
-  min-height: 14rem;
-  padding: 1rem;
   background: transparent;
+  pointer-events: none;
 }
 .inline .mark {
   animation: reveal 0s 180ms backwards;
@@ -74,10 +69,6 @@
 .compact .drawing {
   width: 56px;
   height: 42px;
-}
-.compact .label {
-  position: static;
-  transform: none;
 }
 @keyframes breathe {
   0%,

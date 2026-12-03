@@ -1,0 +1,67 @@
+.graphPaper {
+  --grid-line: color-mix(in oklab, var(--primary) 31%, transparent);
+  --grid-size: clamp(18px, 1.7vw, 24px);
+  position: relative;
+  isolation: isolate;
+  background-image:
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+  background-size: var(--grid-size) var(--grid-size);
+}
+
+.graphPaper::before,
+.graphPaper::after {
+  position: absolute;
+  z-index: -1;
+  width: clamp(10rem, 24vw, 24rem);
+  aspect-ratio: 2.65;
+  pointer-events: none;
+  content: "";
+}
+
+.graphPaper::before {
+  inset: 0 auto auto 0;
+  background:
+    repeating-linear-gradient(0deg, #c583a02e 0 1px, transparent 1px 12px),
+    linear-gradient(125deg, #ead4eb 21%, #f2dce9 22% 54%, #f6e6f0 55%);
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    94% 8%,
+    86% 13%,
+    80% 25%,
+    70% 28%,
+    64% 39%,
+    54% 43%,
+    47% 55%,
+    36% 59%,
+    27% 72%,
+    17% 75%,
+    9% 89%,
+    0 93%
+  );
+}
+
+.graphPaper::after {
+  inset: auto 0 0 auto;
+  background:
+    repeating-linear-gradient(90deg, #ab8cb62d 0 1px, transparent 1px 14px),
+    repeating-linear-gradient(0deg, #ab8cb62d 0 1px, transparent 1px 14px),
+    linear-gradient(151deg, #f0e2f1 47%, #e6d8ed 48% 70%, #dbcde9 71%);
+  clip-path: polygon(
+    100% 4%,
+    100% 100%,
+    0 100%,
+    8% 89%,
+    18% 82%,
+    23% 72%,
+    34% 68%,
+    42% 54%,
+    52% 52%,
+    62% 36%,
+    71% 33%,
+    78% 22%,
+    89% 18%,
+    95% 8%
+  );
+}

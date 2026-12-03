@@ -1,9 +1,24 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import SiteLoader from "../components/shared/site-loader";
 import CatalogState from "../components/products/catalog-state";
 import type { useCatalog } from "@/hooks/useCatalog";
+
+test("page loaders share fixed viewport centering", () => {
+  const css = readFileSync(
+    new URL("../components/shared/site-loader.module.css", import.meta.url),
+    "utf8",
+  );
+  const loader = css.match(/\.loader\s*\{([^}]+)\}/)?.[1] ?? "";
+  const inline = css.match(/\.inline\s*\{([^}]+)\}/)?.[1] ?? "";
+  assert.match(loader, /position:\s*fixed;/);
+  assert.match(loader, /inset:\s*0;/);
+  assert.match(loader, /place-items:\s*center;/);
+  assert.match(inline, /background:\s*transparent;/);
+  assert.doesNotMatch(inline, /\b(?:position|inset|place-items)\s*:/);
+});
 
 test("the yarn loader announces its contextual label and keeps visible text short", () => {
   const markup = renderToStaticMarkup(

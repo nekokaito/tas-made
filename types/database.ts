@@ -505,6 +505,36 @@ export type Database = {
           },
         ];
       };
+      reels: {
+        Row: {
+          id: string;
+          instagram_url: string;
+          product_id: string | null;
+          is_published: boolean;
+          display_order: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          instagram_url: string;
+          product_id?: string | null;
+          is_published?: boolean;
+          display_order?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["reels"]["Insert"]>;
+        Relationships: [
+          {
+            foreignKeyName: "reels_product_id_fkey";
+            columns: ["product_id"];
+            isOneToOne: false;
+            referencedRelation: "products";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       users: {
         Row: {
           id: string;

@@ -4,6 +4,7 @@ import {
   productInput,
   categoryInput,
   paymentInput,
+  paymentMethodInput,
   quoteInput,
   blockInput,
   dateRange,
@@ -57,6 +58,25 @@ test("product validation rejects invalid stock and precision, and normalizes tag
       false,
     );
   }
+});
+test("payment method validation accepts personal accounts and rejects unknown types", () => {
+  const method = {
+    provider: "bkash",
+    account_name: "Store",
+    account_number: "01700000001",
+    is_active: true,
+  };
+  for (const account_type of ["merchant", "business", "personal"]) {
+    assert.equal(
+      paymentMethodInput.parse({ ...method, account_type }).account_type,
+      account_type,
+    );
+  }
+  assert.equal(
+    paymentMethodInput.safeParse({ ...method, account_type: "unknown" })
+      .success,
+    false,
+  );
 });
 test("sensitive decisions require prices, reasons and explicit verification", () => {
   assert.equal(

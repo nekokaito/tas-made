@@ -1,23 +1,11 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { createClient } from "@supabase/supabase-js";
-import { getSupabaseConfig } from "@/lib/supabase/config";
-import type { Database } from "@/types/database";
+import { createPublicClient } from "@/lib/supabase/public";
 import type { Product } from "@/types/product";
 
 export async function readCatalog() {
-  const { url, publishableKey } = getSupabaseConfig();
   // Public browsing always uses anonymous RLS, including for signed-in admins.
-  const client = createClient<Database>(url, publishableKey, {
-    auth: {
-      persistSession: false,
-      autoRefreshToken: false,
-      detectSessionInUrl: false,
-    },
-    global: {
-      fetch: (input, init) => fetch(input, { ...init, cache: "no-store" }),
-    },
-  });
+  const client = createPublicClient();
   const products: Product[] = [];
   const pageSize = 500;
   for (let offset = 0; ; offset += pageSize) {

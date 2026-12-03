@@ -107,7 +107,7 @@ export const paymentMethodInput = z
         /^01[3-9][0-9]{8}$/,
         "Enter an 11-digit Bangladeshi mobile number.",
       ),
-    account_type: z.enum(["merchant", "business"]),
+    account_type: z.enum(["merchant", "business", "personal"]),
     is_active: z.boolean(),
   })
   .strict();

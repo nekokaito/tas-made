@@ -182,16 +182,21 @@ test("the storefront notebook shows request details and a create action", () => 
   expect(emptyMarkup).not.toContain('role="list"');
 });
 
-test("the opening cover is decorative and the notebook content renders without animation", () => {
+test("both notebook pages render before hydration and both cover faces are decorative", () => {
   const markup = renderToStaticMarkup(
     createElement(
       NotebookOpening,
       null,
       createElement("h1", null, "Your custom order"),
+      createElement("p", null, "Your requests"),
     ),
   );
   expect(markup).toContain("<h1>Your custom order</h1>");
-  expect(markup).toContain('aria-hidden="true"');
+  expect(markup).toContain("<p>Your requests</p>");
+  expect(markup).toMatch(
+    /aria-hidden="true"><div[^>]*><\/div><div[^>]*><\/div>/,
+  );
+  expect(markup).not.toContain("data-opening");
   expect(markup).not.toContain("style=");
 });
 

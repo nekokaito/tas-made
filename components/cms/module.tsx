@@ -362,7 +362,7 @@ function Dashboard({ analytics = false }: { analytics?: boolean }) {
         )}
       </div>
       {query.isPending && (
-        <SiteLoader label="Loading your store statistics…" compact />
+        <SiteLoader label="Loading your store statistics…" inline />
       )}
       {query.isError && (
         <Failure error={query.error} retry={() => void query.refetch()} />
@@ -663,7 +663,7 @@ export function CmsModule({ section }: { section: string }) {
       {section === "profile" && (
         <div className="mt-6 max-w-xl rounded-xl border bg-white p-6">
           {profile.isPending && (
-            <SiteLoader label="Loading your profile…" compact />
+            <SiteLoader label="Loading your profile…" inline />
           )}
           {profile.isError && (
             <Failure

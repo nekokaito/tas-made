@@ -7,6 +7,7 @@ import {
   User,
   PackageSearch,
   Scissors,
+  Video,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -27,6 +28,7 @@ export default function BottomNav() {
     { href: "/", icon: Home },
     { href: "/products", icon: PackageSearch },
     { href: "/custom-order", icon: Scissors },
+    { href: "/reels", icon: Video },
     { href: "/bag", icon: ShoppingBag },
     { href: "/wishlist", icon: Heart },
     { href: "/profile", icon: User },
@@ -95,15 +97,19 @@ export default function BottomNav() {
             <Link
               key={href}
               href={href}
+              prefetch={href === "/reels" ? false : undefined}
+              aria-current={active ? "page" : undefined}
               data-favorite-target={href === "/wishlist" ? "mobile" : undefined}
               aria-label={
                 href === "/custom-order"
                   ? "Custom orders"
-                  : href === "/wishlist"
-                    ? `View favorites, ${favoriteCount} ${favoriteCount === 1 ? "item" : "items"}`
-                    : href === "/profile"
-                      ? "Your profile"
-                      : undefined
+                  : href === "/reels"
+                    ? "Reels"
+                    : href === "/wishlist"
+                      ? `View favorites, ${favoriteCount} ${favoriteCount === 1 ? "item" : "items"}`
+                      : href === "/profile"
+                        ? "Your profile"
+                        : undefined
               }
               className="relative flex flex-col items-center gap-1"
             >

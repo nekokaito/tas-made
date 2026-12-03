@@ -17,42 +17,51 @@ export default function NotebookOpening({ children }: NotebookOpeningProps) {
     const cover = coverRef.current;
     if (!notebook || !cover) return;
 
-    const pages = [`.${styles.titleFrame}`, `.${styles.notebookContent}`];
     const media = gsap.matchMedia();
     media.add(
       "(prefers-reduced-motion: no-preference)",
       () => {
         const stacked = window.matchMedia("(max-width: 860px)").matches;
-        const closedCover = stacked
-          ? { rotationX: 0 }
-          : { rotationY: 179, scaleX: 1.7 };
+        const closedCover = stacked ? { rotationX: 0 } : { rotationY: 0 };
         const openCover = stacked
           ? { rotationX: 88 }
-          : { rotationY: 0, scaleX: 1 };
+          : { rotationY: -180, scaleX: 37 / 63 };
+        const revealPages = () => {
+          delete notebook.dataset.opening;
+        };
+
+        notebook.dataset.opening = "true";
 
         gsap
           .timeline()
+          .set(notebook, { "--notebook-content-opacity": 0 })
           .set(cover, {
             ...closedCover,
             autoAlpha: 1,
-            transformOrigin: stacked ? "center top" : "right center",
-            transformPerspective: 1200,
+            transformOrigin: stacked ? "center top" : "left center",
+            transformPerspective: stacked ? 1200 : 4800,
           })
           .from(
             notebook,
             { y: 12, opacity: 0, duration: 0.24, ease: "power2.out" },
             0,
           )
-          .from(pages, { opacity: 0, duration: 0.48, ease: "power1.out" }, 0.3)
           .to(
             cover,
             { ...openCover, duration: 0.82, ease: "power2.inOut" },
             0.12,
           )
-          .to(cover, { autoAlpha: 0, duration: 0.22 }, 0.72)
+          .call(revealPages)
           .set(cover, { clearProps: "all" })
           .set(notebook, { clearProps: "transform,opacity" })
-          .set(pages, { clearProps: "opacity" });
+          .to(notebook, {
+            "--notebook-content-opacity": 1,
+            duration: 0.4,
+            ease: "power1.out",
+          })
+          .set(notebook, { clearProps: "--notebook-content-opacity" });
+
+        return revealPages;
       },
       notebook,
     );
@@ -63,7 +72,10 @@ export default function NotebookOpening({ children }: NotebookOpeningProps) {
   return (
     <div ref={notebookRef} className={styles.notebook}>
       {children}
-      <div ref={coverRef} className={styles.bookCover} aria-hidden="true" />
+      <div ref={coverRef} className={styles.bookCover} aria-hidden="true">
+        <div className={styles.bookCoverFace} />
+        <div className={styles.bookCoverLining} />
+      </div>
     </div>
   );
 }

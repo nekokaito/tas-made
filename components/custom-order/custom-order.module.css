@@ -33,16 +33,16 @@ body:has(.letterPage) {
 }
 .notebook {
   --paper-grid: #89799c24;
+  --notebook-paper:
+    linear-gradient(var(--paper-grid) 1px, transparent 1px) 0 0 / 16px 16px,
+    linear-gradient(90deg, var(--paper-grid) 1px, transparent 1px) 0 0 / 16px
+      16px #fffdf6;
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 37%) minmax(0, 1fr);
   border: 1px solid #d8c8d5;
   border-radius: 14px 18px 18px 14px;
-  background-color: #fffdf6;
-  background-image:
-    linear-gradient(var(--paper-grid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--paper-grid) 1px, transparent 1px);
-  background-size: 16px 16px;
+  background: var(--notebook-paper);
   box-shadow:
     3px 4px 0 #f1e8e8,
     4px 7px 0 #d9c8d9,
@@ -60,28 +60,65 @@ body:has(.letterPage) {
   content: "";
   pointer-events: none;
 }
+.notebook[data-opening] {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+.notebook[data-opening]::after,
+.notebook[data-opening] > .header,
+.notebook[data-opening] > .notebookContent > * {
+  visibility: hidden;
+}
+.notebook[data-opening] > .notebookContent {
+  background:
+    linear-gradient(90deg, #6d4b5520, transparent 24px), var(--notebook-paper);
+  box-shadow:
+    inset 0 0 0 1px #d8c8d5,
+    3px 6px 0 #d9c8d9;
+}
+.notebook .titleFrame,
+.notebookContent > * {
+  opacity: var(--notebook-content-opacity, 1);
+}
 .bookCover {
   position: absolute;
   z-index: 1;
-  grid-area: 1 / 1 / 2 / 2;
+  grid-area: 1 / 2 / 2 / 3;
   inset: 0;
   visibility: hidden;
+  transform-style: preserve-3d;
+  pointer-events: none;
+}
+.bookCoverFace,
+.bookCoverLining {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+}
+.bookCoverFace {
   border: 1px solid #aa8aa6;
-  border-radius: 14px 4px 4px 14px;
+  border-radius: 4px 17px 17px 4px;
   background:
-    linear-gradient(270deg, #936c8c70, transparent 24px),
+    linear-gradient(90deg, #936c8c70, transparent 24px),
     repeating-linear-gradient(45deg, #ffffff19 0 1px, transparent 1px 4px),
     #d8bdd7;
   box-shadow: 0 5px 15px #60406a36;
-  pointer-events: none;
 }
-.bookCover::after {
+.bookCoverFace::after {
   position: absolute;
   inset: 22px;
   border: 1px dashed #986788;
   border-radius: 12px;
   box-shadow: 0 0 0 5px #faf0f44d;
   content: "";
+}
+.bookCoverLining {
+  border: 1px solid #d8c8d5;
+  border-radius: 14px 0 0 14px;
+  background:
+    linear-gradient(270deg, #6d4b5517, transparent 20px), var(--notebook-paper);
+  transform: rotateY(180deg);
 }
 .notebookContent {
   min-width: 0;
@@ -865,11 +902,22 @@ body:has(.letterPage) {
     grid-template-columns: minmax(0, 1fr);
   }
   .bookCover {
+    grid-area: 1 / 1 / 2 / 2;
+  }
+  .bookCoverFace {
     border-radius: 14px 17px 5px 5px;
     background:
       linear-gradient(180deg, #936c8c70, transparent 24px),
       repeating-linear-gradient(45deg, #ffffff19 0 1px, transparent 1px 4px),
       #d8bdd7;
+  }
+  .notebook[data-opening] > .header {
+    visibility: visible;
+    background: var(--notebook-paper);
+  }
+  .notebook[data-opening] .titleFrame,
+  .notebook[data-opening] > .notebookContent {
+    visibility: hidden;
   }
   .header {
     padding: 26px 19px;

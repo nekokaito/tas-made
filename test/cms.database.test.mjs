@@ -79,6 +79,18 @@ after(async () => {
   await db?.close();
 });
 
+test("admin can save a personal payment method and unknown account types are rejected", async () => {
+  const sql =
+    "select public.cms_save_payment_method(null,'nagad','Store','01700000002',$1,false) id";
+  const saved = await adminCall(sql, ["personal"]);
+  const { rows } = await db.query(
+    "select account_type from public.payment_methods where id=$1",
+    [saved.rows[0].id],
+  );
+  assert.deepEqual(rows, [{ account_type: "personal" }]);
+  await assert.rejects(adminCall(sql, ["unknown"]), { code: "23514" });
+});
+
 test("existing product edit flow toggles active state and preserves product data", async () => {
   const original = (
     await db.query(
@@ -155,11 +167,11 @@ test("existing product edit flow toggles active state and preserves product data
   );
 });
 
-test("migration enables RLS on all 14 application tables", async () => {
+test("migration enables RLS on all 15 application tables", async () => {
   const { rows } = await db.query(
     "select relname,relrowsecurity from pg_class where relnamespace='public'::regnamespace and relkind='r'",
   );
-  assert.equal(rows.length, 14);
+  assert.equal(rows.length, 15);
   assert.ok(rows.every((row) => row.relrowsecurity));
 });
 test("anonymous and customer identities cannot execute admin operations", async () => {
