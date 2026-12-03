@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import Image from "next/image";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { PublishedReel } from "@/types/reel";
@@ -86,18 +87,23 @@ export default function ReelFeed({ reels }: ReelFeedProps) {
             aria-hidden={index !== active ? true : undefined}
             inert={index !== active}
           >
-            {Math.abs(index - active) <= 1 ? (
-              <InstagramReelEmbed
-                url={reel.instagram_url}
-                active={index === active}
-                videoOnly
+            <div className={styles.mat}>
+              {/* Removing the previous iframe stops playback without a player API. */}
+              {index === active ? (
+                <InstagramReelEmbed url={reel.instagram_url} videoOnly />
+              ) : (
+                <div className={styles.videoOnly} aria-hidden="true" />
+              )}
+              <Image
+                className={styles.bloom}
+                src="/footer/crochet-pink-bloom.png"
+                alt=""
+                width={76}
+                height={76}
+                sizes="(max-width: 480px) 52px, 76px"
+                draggable={false}
               />
-            ) : (
-              <div
-                className={`${styles.embed} ${styles.videoOnly}`}
-                aria-hidden="true"
-              />
-            )}
+            </div>
           </article>
         ))}
       </div>

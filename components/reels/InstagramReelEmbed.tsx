@@ -5,7 +5,6 @@ import styles from "./reels.module.css";
 
 interface InstagramReelEmbedProps {
   url: string;
-  active?: boolean;
   videoOnly?: boolean;
 }
 
@@ -15,7 +14,6 @@ const getServerSnapshot = () => false;
 
 export default function InstagramReelEmbed({
   url,
-  active = true,
   videoOnly = false,
 }: InstagramReelEmbedProps) {
   // Mount after hydration so a fast iframe load always reaches React's handler.
@@ -41,7 +39,7 @@ export default function InstagramReelEmbed({
       }
     >
       {state === "loading" && (
-        <div className={styles.skeleton} role={active ? "status" : undefined}>
+        <div className={styles.skeleton} role="status">
           <span className="sr-only">Loading Instagram reel</span>
         </div>
       )}
@@ -56,7 +54,7 @@ export default function InstagramReelEmbed({
           className={state === "loaded" ? styles.frame : styles.pendingFrame}
           title="Instagram Reel"
           src={`${url}embed/`}
-          tabIndex={active && state === "loaded" ? 0 : -1}
+          tabIndex={state === "loaded" ? 0 : -1}
           allowFullScreen
           onLoad={() => setState("loaded")}
           onError={() => setState("unavailable")}

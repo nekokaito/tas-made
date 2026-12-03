@@ -2,6 +2,8 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import type { PublishedReel } from "@/types/reel";
 import ReelFeed from "./ReelFeed";
+import ReelsBackdrop from "./ReelsBackdrop";
+import styles from "./reels-backdrop.module.css";
 
 interface ReelsSectionProps {
   reels: PublishedReel[] | null;
@@ -9,9 +11,12 @@ interface ReelsSectionProps {
 
 export default function ReelsSection({ reels }: ReelsSectionProps) {
   return (
-    <main>
+    <main className={styles.scene}>
       {reels?.length ? (
-        <ReelFeed reels={reels} />
+        <>
+          <ReelsBackdrop />
+          <ReelFeed reels={reels} />
+        </>
       ) : (
         <section className="mx-auto grid max-w-xl justify-items-center gap-4 px-5 py-20 text-center">
           <h1 className="loubag-font text-3xl text-[#573d55]">Reels</h1>

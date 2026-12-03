@@ -57,6 +57,11 @@ export default function SakuraCursor() {
         }
       }
       const target = document.elementFromPoint(event.clientX, event.clientY);
+      // Embedded pages handle their own pointer movement and cursor styling.
+      if (target instanceof HTMLIFrameElement) {
+        hide();
+        return;
+      }
       // Preserve insertion and disabled cursors.
       if (!dragging && target?.closest('textarea,input:not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),[contenteditable]:not([contenteditable="false"]),:disabled,[aria-disabled="true"]')) {
         hide();
