@@ -1,23 +1,9 @@
 .page {
-  min-height: 100dvh;
   color: #61364e;
   padding: 28px clamp(16px, 5vw, 80px) 48px;
-}
-.header {
-  max-width: 1240px;
-  margin: 0 auto 32px;
-  display: flex;
+  min-height: 100dvh;
+  display: grid;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-.brand {
-  font-size: 28px;
-  text-decoration: none;
-  letter-spacing: -1.5px;
-}
-.brand span {
-  color: #bd7698;
 }
 .switchPrompt a:hover {
   text-decoration: underline;
@@ -117,13 +103,6 @@
   width: 28px;
   height: 28px;
 }
-.storyFooter {
-  display: block;
-  margin-top: 12px;
-  font-size: 9px;
-  letter-spacing: 3px;
-  color: #997487;
-}
 .card {
   position: relative;
   isolation: isolate;
@@ -222,6 +201,32 @@
   background: #f5e7ef;
   border-radius: 50%;
   color: #b56f95;
+}
+.headingActions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: center;
+  justify-items: start;
+}
+.googleButton {
+  grid-column: 3;
+  justify-self: end;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid #cfa6be;
+  border-radius: 50%;
+  background: #f5e7ef;
+  color: #784264;
+  cursor: pointer;
+}
+.googleButton:hover:enabled {
+  background: #eed9e7;
+}
+.googleButton:disabled {
+  cursor: wait;
+  opacity: 0.7;
 }
 .formHeading h1 {
   margin-top: 16px;
@@ -423,12 +428,6 @@
   .page {
     padding: 20px 16px 36px;
   }
-  .header {
-    margin-bottom: 24px;
-  }
-  .brand {
-    font-size: 24px;
-  }
   .layout {
     max-width: 480px;
     grid-template-columns: 1fr;
@@ -442,6 +441,10 @@
   }
   .formHeading {
     text-align: center;
+  }
+  .headingActions .smallFlower {
+    grid-column: 2;
+    justify-self: center;
   }
   .tabs {
     margin-bottom: 22px;

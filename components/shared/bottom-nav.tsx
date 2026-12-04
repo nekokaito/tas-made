@@ -30,8 +30,8 @@ export default function BottomNav() {
     { href: "/custom-order", icon: Scissors },
     { href: "/reels", icon: CircleFadingPlay },
     { href: "/bag", icon: ShoppingBag },
-    { href: "/wishlist", icon: Heart },
-    { href: "/profile", icon: User },
+    { href: "/wishlist", icon: Heart, requiresCustomer: true },
+    { href: "/profile", icon: User, requiresCustomer: true },
   ];
 
   return (
@@ -40,8 +40,8 @@ export default function BottomNav() {
       data-sound-nav
     >
       <div className="flex items-center justify-around py-4 relative">
-        {navItems.map(({ href, icon: Icon }) => {
-          if (href === "/profile" && !session?.customer) return null;
+        {navItems.map(({ href, icon: Icon, requiresCustomer }) => {
+          if (requiresCustomer && !session?.customer) return null;
           const active = pathname === href;
 
           const content = (

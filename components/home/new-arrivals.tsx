@@ -1,4 +1,7 @@
 "use client";
+
+import { useEffect, useRef } from "react";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import ProductGrid from "@/components/products/product-grid";
 import CatalogState from "@/components/products/catalog-state";
 import { useCatalog } from "@/hooks/useCatalog";
@@ -9,9 +12,20 @@ export default function NewArrivals() {
   const { data } = catalog;
   const products = data?.products ?? [];
   const latestProducts = products.slice(0, 4);
+  const section = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (!section.current) return;
+
+    // A late catalog response can move the scroll triggers below this section.
+    const observer = new ResizeObserver(() => ScrollTrigger.refresh());
+    observer.observe(section.current);
+    return () => observer.disconnect();
+  }, []);
 
   return (
     <section
+      ref={section}
       className={`${styles.section} ${styles.arrivals}`}
       aria-labelledby="arrivals-title"
     >

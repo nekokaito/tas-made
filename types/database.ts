@@ -177,6 +177,28 @@ export type Database = {
           },
         ];
       };
+      customer_onboarding: {
+        Row: {
+          customer_id: string;
+          status: string;
+        };
+        Insert: {
+          customer_id: string;
+          status: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["customer_onboarding"]["Insert"]
+        >;
+        Relationships: [
+          {
+            foreignKeyName: "customer_onboarding_customer_id_fkey";
+            columns: ["customer_id"];
+            isOneToOne: true;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       favorites: {
         Row: {
           user_id: string;
@@ -698,8 +720,13 @@ export type Database = {
         Args: { p_product_id: string | null };
         Returns: string;
       };
+      customer_restore_signup_profile: { Args: never; Returns: string };
       customer_review_quote: {
         Args: { p_id: string | null; p_status: string | null };
+        Returns: string;
+      };
+      customer_save_onboarding: {
+        Args: { p_status: string | null };
         Returns: string;
       };
       customer_save_photo: {
@@ -708,6 +735,10 @@ export type Database = {
           p_public_id: string | null;
           p_expected: string | null;
         };
+        Returns: string;
+      };
+      customer_signup_email_exists: {
+        Args: { p_email: string | null };
         Returns: string;
       };
       customer_start_checkout: {

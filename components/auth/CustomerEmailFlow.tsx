@@ -5,6 +5,8 @@ import Link from "next/link";
 import { OTPInput, REGEXP_ONLY_DIGITS } from "input-otp";
 import { ArrowLeft, ArrowUpRight, LoaderCircle, MailCheck } from "lucide-react";
 import { authRequest, AuthRequestError } from "@/lib/auth/client";
+import { pendingOnboarding } from "@/lib/onboarding-progress";
+import { useOnboardingStore } from "@/lib/onboarding-store";
 import {
   OTP_RESEND_COOLDOWN_MS,
   otpResendSeconds,
@@ -113,7 +115,7 @@ export default function CustomerEmailFlow({
           setNotice(
             recovery
               ? "If an account exists, a new code has been requested."
-              : "A new code has been requested. Check your inbox.",
+              : "Resend requested. If your email is already verified, sign in instead.",
           );
       }
       setEmail(address);
@@ -137,14 +139,22 @@ export default function CustomerEmailFlow({
         return;
       }
       void run("Verifying…", async () => {
-        await authRequest(path, {
+        const verified = await authRequest<{
+          verified: boolean;
+          customerId?: string;
+        }>(path, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ email, token }),
         });
         setToken("");
         setStage(recovery ? "password" : "complete");
-        if (!recovery) onComplete();
+        if (!recovery) {
+          if (verified.customerId && !pendingOnboarding(verified.customerId)) {
+            useOnboardingStore.getState().verifiedSignup(verified.customerId);
+          }
+          onComplete();
+        }
       });
       return;
     }

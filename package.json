@@ -9,6 +9,7 @@
     "test:loader": "bun test test/site-loader.test.tsx",
     "test:sounds": "bun test test/sound-effects.test.mjs",
     "test:notifications": "bun test test/notification-list.test.jsx && bun test test/customer-notification-updates.test.mjs",
+    "test:onboarding": "bun test test/onboarding.test.ts && node --test test/customer-onboarding.database.test.mjs",
     "test:reels": "bun test test/reel-url.test.ts test/reel-feed.test.tsx test/reels-api.test.mjs && node --test test/reels.database.test.mjs",
     "test:orders": "bun test test/customer-orders.test.mjs test/checkout.test.ts test/checkout-payment.test.tsx && node --test test/customer-orders.database.test.mjs test/checkout.database.test.mjs",
     "test:custom-requests": "bun test test/custom-request-contact.test.tsx test/reference-photo.test.tsx test/cms-request-customer.test.tsx test/cms-custom-request-cards.test.tsx && bun test test/custom-requests-api.test.mjs && bun test test/custom-request-list.test.mjs && bun test test/cms-custom-reference.test.mjs && node --test test/custom-requests.database.test.mjs test/custom-product-code-migration.test.mjs",

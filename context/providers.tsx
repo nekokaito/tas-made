@@ -13,8 +13,6 @@ export function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(() => new QueryClient());
   const pathname = usePathname();
   const hideNavPaths =
-    pathname === "/login" ||
-    pathname === "/signup" ||
     isProductPath(pathname) ||
     pathname === "/cms" ||
     pathname.startsWith("/cms/");

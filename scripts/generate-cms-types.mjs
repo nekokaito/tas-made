@@ -71,7 +71,10 @@ try {
     const result = tables.has(fn.result)
       ? `Database["public"]["Tables"][${JSON.stringify(fn.result)}]["Row"]`
       : fnType(fn.result);
-    output += `${fn.proname}: { Args: { ${fn.proargnames.map((name, index) => `${name}: ${fnType(typeMap.get(fn.types[index]))} | null`).join("; ")} }; Returns: ${result}${fn.proretset ? "[]" : ""} };\n`;
+    const args = fn.proargnames
+      ? `{ ${fn.proargnames.map((name, index) => `${name}: ${fnType(typeMap.get(fn.types[index]))} | null`).join("; ")} }`
+      : "never";
+    output += `${fn.proname}: { Args: ${args}; Returns: ${result}${fn.proretset ? "[]" : ""} };\n`;
   }
   output += `}; Enums: { [_ in never]: never }; CompositeTypes: { [_ in never]: never }; }; };\n`;
   await writeFile(

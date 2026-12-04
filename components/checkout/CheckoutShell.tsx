@@ -14,7 +14,7 @@ export default function CheckoutShell({ children }: CheckoutShellProps) {
         <BagTrigger className="back-button">
           <ArrowLeft aria-hidden="true" /> Back to your bag
         </BagTrigger>
-        <h1>
+        <h1 data-onboarding-checkout>
           Checkout<span>.</span>
         </h1>
       </header>

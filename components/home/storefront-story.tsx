@@ -39,11 +39,11 @@ export default function StorefrontStory() {
         scrollTrigger: {
           trigger: pinned,
           pin: pinned,
-            start: context.conditions.desktop ? "top top" : "top 20%",
+          // Pin at the actual boundary so the story cannot jump over reviews.
+          start: context.conditions.desktop ? "top top" : "top 20%",
           end: () => `+=${Math.max(window.innerHeight * 1.25, words.length * 160)}`,
           scrub: true,
           pinSpacing: true,
-          anticipatePin: 1,
           invalidateOnRefresh: true,
         },
       });

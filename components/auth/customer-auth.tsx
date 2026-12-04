@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation } from "@tanstack/react-query";
+import { FaGoogle } from "react-icons/fa";
 import {
-  ArrowLeft,
   ArrowUpRight,
   Eye,
   EyeOff,
@@ -37,7 +37,10 @@ export default function CustomerAuth({
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
   const root = useRef<HTMLElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const section = root.current;
+    if (!section) return;
+
     const media = gsap.matchMedia();
     media.add(
       {
@@ -46,59 +49,39 @@ export default function CustomerAuth({
       },
       ({ conditions }) => {
         if (!conditions?.motion) return;
-        const context = gsap.context(() => {
-          const select = gsap.utils.selector(root);
-          const timeline = gsap.timeline({
-            defaults: { ease: "power2.out", duration: 0.75 },
-          });
-          timeline.from(select('[data-auth="header"]'), {
-            y: -12,
-            autoAlpha: 0,
-          });
-          if (!conditions.desktop) {
-            timeline.from(
-              select('[data-auth="card"]'),
-              { y: 30, autoAlpha: 0 },
-              "-=0.55",
-            );
-            return;
-          }
-          timeline
-            .from(
-              select('[data-auth="story"]'),
-              { y: 24, autoAlpha: 0 },
-              "-=0.5",
-            )
-            .from(
-              select('[data-auth="card"]'),
-              { y: 30, autoAlpha: 0 },
-              "-=0.55",
-            )
-            .from(
-              select('[data-auth="bunny"]'),
-              { y: 18, scale: 0.95, autoAlpha: 0, duration: 0.9 },
-              "-=0.6",
-            );
-          gsap.to(select('[data-auth="bunny"]'), {
-            y: -8,
-            rotation: 3,
-            duration: 2.8,
-            repeat: -1,
-            yoyo: true,
-            ease: "sine.inOut",
-            delay: 1.5,
-          });
-          gsap.to(select('[data-auth="sparkle"]'), {
-            rotation: 15,
-            scale: 1.12,
-            duration: 2.2,
-            repeat: -1,
-            yoyo: true,
-            ease: "sine.inOut",
-          });
-        }, root);
-        return () => context.revert();
+        const select = gsap.utils.selector(section);
+        const timeline = gsap.timeline({
+          defaults: { ease: "power2.out", duration: 0.75 },
+        });
+        timeline.from('[data-auth="card"]', { y: 30, autoAlpha: 0 }, 0);
+        if (!conditions.desktop) return;
+
+        timeline
+          .from('[data-auth="story"]', { y: 24, autoAlpha: 0 }, 0)
+          .from(
+            '[data-auth="bunny"]',
+            { y: 18, scale: 0.95, autoAlpha: 0, duration: 0.9 },
+            0.2,
+          );
+        gsap.to(select('[data-auth="bunny"]'), {
+          y: -8,
+          rotation: 3,
+          duration: 2.8,
+          repeat: -1,
+          yoyo: true,
+          ease: "sine.inOut",
+          delay: 1.5,
+        });
+        gsap.to(select('[data-auth="sparkle"]'), {
+          rotation: 15,
+          scale: 1.12,
+          duration: 2.2,
+          repeat: -1,
+          yoyo: true,
+          ease: "sine.inOut",
+        });
       },
+      section,
     );
     return () => media.revert();
   }, [mode]);
@@ -107,6 +90,25 @@ export default function CustomerAuth({
   const [prefill, setPrefill] = useState({ name: "", email: "", phone: "" });
   const [deadlines] = useState(() => new Map<string, number>());
   const submitting = useRef(false);
+  const google = useMutation({
+    mutationFn: async () => {
+      const destination = new URL(successPath, window.location.origin);
+      return authRequest<{ url: string }>("google", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode,
+          checkout: destination.pathname === "/checkout",
+          order: destination.searchParams.get("order") ?? undefined,
+          attempt: destination.searchParams.get("attempt") ?? undefined,
+        }),
+      });
+    },
+    onSuccess: ({ url }) => window.location.assign(url),
+    onSettled: () => {
+      submitting.current = false;
+    },
+  });
   function finishAuth() {
     router.replace(successPath);
     router.refresh();
@@ -157,14 +159,6 @@ export default function CustomerAuth({
     (mutation.isSuccess && !mutation.data?.confirmationRequired);
   return (
     <main ref={root} className={styles.page}>
-      <header data-auth="header" className={styles.header}>
-        <Link href="/" className={`${styles.brand} loubag-font`}>
-          tas made<span>.</span>
-        </Link>
-        <Link href="/products" className="back-button">
-          <ArrowLeft size={16} aria-hidden="true" /> Back to the shop
-        </Link>
-      </header>
       <div className={styles.layout}>
         <section
           data-auth="story"
@@ -200,9 +194,6 @@ export default function CustomerAuth({
               aria-hidden="true"
             />
           </div>
-          <span className={styles.storyFooter}>
-            MADE SLOWLY. LOVED FOREVER.
-          </span>
         </section>
         <section
           data-auth="card"
@@ -242,9 +233,39 @@ export default function CustomerAuth({
           ) : (
             <>
               <div className={styles.formHeading}>
-                <span className={styles.smallFlower}>
-                  <Flower2 size={22} aria-hidden="true" />
-                </span>
+                <div className={styles.headingActions}>
+                  <span className={styles.smallFlower}>
+                    <Flower2 size={22} aria-hidden="true" />
+                  </span>
+                  <button
+                    type="button"
+                    className={styles.googleButton}
+                    aria-label="Continue with Google"
+                    title="Continue with Google"
+                    aria-busy={google.isPending}
+                    disabled={busy || google.isPending}
+                    onClick={() => {
+                      if (submitting.current) return;
+                      submitting.current = true;
+                      google.mutate();
+                    }}
+                  >
+                    {google.isPending ? (
+                      <LoaderCircle
+                        size={18}
+                        className="motion-safe:animate-spin"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <FaGoogle size={18} aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
+                {google.error && (
+                  <p className={styles.error} role="alert">
+                    {google.error.message}
+                  </p>
+                )}
                 <h1 id="auth-title" className="loubag-font">
                   {signup ? "Let's get cozy." : "Hello again, lovely."}
                 </h1>
@@ -275,7 +296,7 @@ export default function CustomerAuth({
                   });
                 }}
               >
-                <fieldset disabled={busy}>
+                <fieldset disabled={busy || google.isPending}>
                   {signup && (
                     <label htmlFor="customer-name">
                       Your name
@@ -377,7 +398,22 @@ export default function CustomerAuth({
                   {(mutation.error ||
                     (!mutation.isSuccess && initialError)) && (
                     <p className={styles.error} role="alert">
-                      {mutation.error?.message || initialError}
+                      {mutation.error instanceof AuthRequestError &&
+                      mutation.error.code === "customer_email_exists" ? (
+                        <>
+                          This email is already registered. You can{" "}
+                          <Link className="underline" href="/login">
+                            sign in
+                          </Link>{" "}
+                          or{" "}
+                          <Link className="underline" href="/forgot-password">
+                            reset your password
+                          </Link>{" "}
+                          if you forgot it.
+                        </>
+                      ) : (
+                        mutation.error?.message || initialError
+                      )}
                     </p>
                   )}
                   {initialNotice && (

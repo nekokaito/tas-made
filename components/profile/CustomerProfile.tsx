@@ -4,6 +4,7 @@ import AccountPaper from "@/components/profile/AccountPaper";
 import NotificationHistory from "@/components/profile/NotificationHistory";
 import SignOut from "@/components/auth/sign-out";
 import CustomerPhoto from "@/components/auth/customer-photo";
+import GettingStartedButton from "@/components/onboarding/GettingStartedButton";
 import { profileLinks } from "@/components/profile/data";
 import type { requireCustomer } from "@/lib/auth/customer";
 
@@ -19,6 +20,7 @@ export default function CustomerProfile({ customer }: CustomerProfileProps) {
       <p className="mt-4 text-sm leading-7 text-[#95778c]">
         A cozy home for you and your handmade favorites.
       </p>
+      <GettingStartedButton customerId={customer.id} />
       <AccountPaper>
         <CustomerPhoto imageUrl={customer.image_url} name={customer.name} />
         <div className="flex flex-wrap items-center justify-between gap-5">

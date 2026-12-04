@@ -167,11 +167,11 @@ test("existing product edit flow toggles active state and preserves product data
   );
 });
 
-test("migration enables RLS on all 15 application tables", async () => {
+test("migration enables RLS on all 16 application tables", async () => {
   const { rows } = await db.query(
     "select relname,relrowsecurity from pg_class where relnamespace='public'::regnamespace and relkind='r'",
   );
-  assert.equal(rows.length, 15);
+  assert.equal(rows.length, 16);
   assert.ok(rows.every((row) => row.relrowsecurity));
 });
 test("anonymous and customer identities cannot execute admin operations", async () => {

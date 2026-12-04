@@ -1,12 +1,33 @@
 import { createClient } from "@/lib/supabase/server";
-import { requireCustomer, signOutCustomer } from "@/lib/auth/customer";
+import {
+  requireRegisteredCustomer,
+  signOutCustomer,
+} from "@/lib/auth/customer";
+import { checkoutReturnPath } from "@/lib/checkout-payment";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  let destination = "/login?error=confirmation";
+  const params = new URL(request.url).searchParams;
+  const google = params.get("flow") === "google";
+  const errorPage =
+    google && params.get("mode") === "signup" ? "/signup" : "/login";
+  const checkout =
+    google && params.get("next") === "checkout"
+      ? checkoutReturnPath(params.get("order"), params.get("attempt"))
+      : null;
+  function errorDestination(error: string) {
+    const query = new URLSearchParams({ error });
+    if (checkout) {
+      query.set("next", "checkout");
+      for (const [key, value] of new URLSearchParams(checkout.split("?")[1])) {
+        query.set(key, value);
+      }
+    }
+    return `${errorPage}?${query}`;
+  }
+  let destination = errorDestination(google ? "google" : "confirmation");
   try {
-    const params = new URL(request.url).searchParams;
     const supabase = await createClient();
     const code = params.get("code");
     const tokenHash = params.get("token_hash");
@@ -20,16 +41,15 @@ export async function GET(request: Request) {
         : null;
     if (result && !result.error) {
       try {
-        await requireCustomer(supabase);
-        destination = "/profile";
+        await requireRegisteredCustomer(supabase);
+        destination = checkout ?? "/profile";
       } catch {
+        destination = errorDestination("account");
         await signOutCustomer(supabase);
-        destination = "/login?error=account";
       }
     }
   } catch {
     // Never log callback codes or email confirmation tokens.
-    destination = "/login?error=confirmation";
   }
   return new Response(null, {
     status: 303,

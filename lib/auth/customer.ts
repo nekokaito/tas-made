@@ -32,6 +32,25 @@ export async function requireCustomer(
   return { supabase: client, customer: profile.data, expiresAt };
 }
 
+export async function requireRegisteredCustomer(
+  client: Awaited<ReturnType<typeof createClient>>,
+) {
+  try {
+    return await requireCustomer(client);
+  } catch (error) {
+    if (!(error instanceof AuthError) || error.status !== 403) throw error;
+
+    const restored = await client.rpc("customer_restore_signup_profile");
+    if (restored.error)
+      throw new AuthError(
+        503,
+        "We couldn't load your account. Please try again.",
+      );
+    if (!restored.data) throw error;
+    return requireCustomer(client);
+  }
+}
+
 export function checkAuthError(
   error: { status?: number; code?: string } | null,
 ) {

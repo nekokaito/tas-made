@@ -21,6 +21,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   const { error, reset, next, order, attempt } = await searchParams;
   return (
     <CustomerAuth
+      key="login"
       mode="login"
       initialError={loginMessage(error)}
       initialNotice={

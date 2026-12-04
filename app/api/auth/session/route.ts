@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import {
   requireCustomer,
+  requireRegisteredCustomer,
   checkAuthError,
   signOutCustomer,
 } from "@/lib/auth/customer";
@@ -25,7 +26,7 @@ export async function POST(request: Request) {
     const result = await supabase.auth.signInWithPassword(input);
     checkAuthError(result.error);
     try {
-      const { customer, expiresAt } = await requireCustomer(supabase);
+      const { customer, expiresAt } = await requireRegisteredCustomer(supabase);
       return { customer, expiresAt };
     } catch (error) {
       await signOutCustomer(supabase);

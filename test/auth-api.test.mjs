@@ -18,8 +18,12 @@ let authenticated,
   profile,
   authError,
   signupSession,
+  signupIdentities,
+  existingSignupEmail,
+  restoredSignupProfile,
   verifiedSession,
   lastSignup,
+  lastOAuth,
   lastVerification,
   lastResend,
   lastRecoveryRequest,
@@ -53,7 +57,20 @@ const client = {
       calls++;
       lastSignup = input;
       if (signupSession) authenticated = true;
-      return { data: { session: signupSession ? {} : null }, error: authError };
+      return {
+        data: {
+          session: signupSession ? {} : null,
+          user: { identities: signupIdentities },
+        },
+        error: authError,
+      };
+    },
+    signInWithOAuth: async (input) => {
+      lastOAuth = input;
+      return {
+        data: { url: authError ? null : "https://supabase.invalid/authorize" },
+        error: authError,
+      };
     },
     signOut: async () => {
       signouts++;
@@ -73,6 +90,13 @@ const client = {
       lastResend = input;
       return { error: authError };
     },
+  },
+  rpc: async (name, input) => {
+    if (name === "customer_signup_email_exists")
+      return { data: input.p_email === existingSignupEmail, error: null };
+    expect(name).toBe("customer_restore_signup_profile");
+    if (restoredSignupProfile) profile = customer;
+    return { data: restoredSignupProfile, error: null };
   },
   from: (table) => {
     expect(table).toBe("users");
@@ -132,6 +156,7 @@ mock.module("../lib/supabase/server", () => ({
 const session = await import("../app/api/auth/session/route");
 const cmsSession = await import("../app/api/cms/session/route");
 const signup = await import("../app/api/auth/signup/route");
+const google = await import("../app/api/auth/google/route");
 const verification = await import("../app/api/auth/verification/route");
 const recovery = await import("../app/api/auth/recovery/route");
 const callback = await import("../app/auth/callback/route");
@@ -160,8 +185,12 @@ beforeEach(() => {
   profile = customer;
   authError = null;
   signupSession = false;
+  signupIdentities = [{ provider: "email" }];
+  existingSignupEmail = null;
+  restoredSignupProfile = false;
   verifiedSession = true;
   lastSignup = null;
+  lastOAuth = null;
   lastVerification = null;
   lastResend = null;
   lastRecoveryRequest = null;
@@ -171,6 +200,68 @@ beforeEach(() => {
   recoverySignOutError = null;
   signouts = 0;
   calls = 0;
+});
+
+test("Google sign-in validates the request and returns customers to checkout or their auth form", async () => {
+  const endpoint = "/api/auth/google";
+  const input = { mode: "login", checkout: true, order: customer.id };
+  expect(
+    (
+      await google.POST(
+        request(endpoint, "POST", input, "https://other.invalid"),
+      )
+    ).status,
+  ).toBe(403);
+  expect(
+    (
+      await google.POST(
+        request(endpoint, "POST", { ...input, order: "//other.invalid" }),
+      )
+    ).status,
+  ).toBe(400);
+  expect(lastOAuth).toBe(null);
+
+  const response = await google.POST(request(endpoint, "POST", input));
+  expect(await response.json()).toEqual({
+    url: "https://supabase.invalid/authorize",
+  });
+  expect(lastOAuth).toEqual({
+    provider: "google",
+    options: {
+      redirectTo: `http://localhost/auth/callback?flow=google&next=checkout&order=${customer.id}`,
+      skipBrowserRedirect: true,
+    },
+  });
+  const returned = await callback.GET(
+    new Request(lastOAuth.options.redirectTo + "&code=local-code"),
+  );
+  expect(returned.headers.get("Location")).toBe(
+    `/checkout?order=${customer.id}`,
+  );
+
+  authError = { status: 400 };
+  expect(
+    (
+      await google.POST(
+        request(endpoint, "POST", { mode: "signup", checkout: false }),
+      )
+    ).status,
+  ).toBe(503);
+  expect(lastOAuth.options.redirectTo).toBe(
+    "http://localhost/auth/callback?flow=google&mode=signup",
+  );
+  const canceled = await callback.GET(
+    new Request(lastOAuth.options.redirectTo + "&error=access_denied"),
+  );
+  expect(canceled.headers.get("Location")).toBe("/signup?error=google");
+
+  authError = null;
+  profile = null;
+  const denied = await callback.GET(
+    new Request(lastOAuth.options.redirectTo + "&code=local-code"),
+  );
+  expect(denied.headers.get("Location")).toBe("/signup?error=account");
+  expect(signouts).toBe(1);
 });
 
 test("temporary auth failures preserve login and do not masquerade as expired sessions", async () => {
@@ -273,6 +364,45 @@ test("signup uses real Auth signup with safe customer-only metadata and supports
   expect(signouts).toBe(1);
 });
 
+test("existing customer emails and provider duplicates stop signup before the OTP screen", async () => {
+  const register = () =>
+    signup.POST(
+      request("/api/auth/signup", "POST", {
+        ...signupData,
+        email: signupData.email.toUpperCase(),
+      }),
+    );
+  existingSignupEmail = signupData.email;
+  const existing = await register();
+  expect(existing.status).toBe(409);
+  expect((await existing.json()).code).toBe("customer_email_exists");
+  expect(lastSignup).toBe(null);
+
+  existingSignupEmail = null;
+  signupIdentities = [];
+  expect((await register()).status).toBe(409);
+  signupIdentities = [{ provider: "email" }];
+  authError = { status: 400, code: "user_already_exists" };
+  expect((await register()).status).toBe(409);
+});
+
+test("verified signup and password sign-in recover an incomplete customer registration", async () => {
+  restoredSignupProfile = true;
+  profile = null;
+  const verified = await verification.PUT(
+    request("/api/auth/verification", "PUT", otp),
+  );
+  expect(verified.status).toBe(200);
+  expect((await verified.json()).customerId).toBe(customer.id);
+
+  profile = null;
+  expect(
+    (await session.POST(request("/api/auth/session", "POST", credentials)))
+      .status,
+  ).toBe(200);
+  expect(signouts).toBe(0);
+});
+
 test("unverified login can hand off to signup OTP and verification creates the customer session", async () => {
   authError = { status: 400, code: "email_not_confirmed" };
   const login = await session.POST(
@@ -281,10 +411,14 @@ test("unverified login can hand off to signup OTP and verification creates the c
   expect((await login.json()).code).toBe("email_not_confirmed");
   expect((await session.GET()).status).toBe(401);
   authError = null;
-  expect(
-    (await verification.PUT(request("/api/auth/verification", "PUT", otp)))
-      .status,
-  ).toBe(200);
+  const verified = await verification.PUT(
+    request("/api/auth/verification", "PUT", otp),
+  );
+  expect(verified.status).toBe(200);
+  expect(await verified.json()).toEqual({
+    verified: true,
+    customerId: customer.id,
+  });
   expect(lastVerification).toEqual({ ...otp, type: "email" });
   expect((await session.GET()).status).toBe(200);
 });
@@ -294,10 +428,24 @@ test("signup resend uses the signup type and surfaces the provider cooldown", as
     verification.POST(
       request("/api/auth/verification", "POST", { email: customer.email }),
     );
-  expect((await send()).status).toBe(200);
-  expect(lastResend).toEqual({ type: "signup", email: customer.email });
+  const accepted = await send();
+  expect(accepted.status).toBe(200);
+  expect(await accepted.json()).toEqual({ accepted: true });
+  expect(lastResend).toEqual({
+    email: customer.email,
+    type: "signup",
+    options: { emailRedirectTo: "http://localhost/auth/callback" },
+  });
   authError = { status: 429, code: "over_email_send_rate_limit" };
-  expect((await send()).status).toBe(429);
+  const limited = await send();
+  expect(limited.status).toBe(429);
+  expect(await limited.json()).toEqual({
+    code: "over_email_send_rate_limit",
+    error:
+      "The email service is limiting new verification codes. Please wait before trying again.",
+  });
+  authError = { status: 400, code: "email_address_not_authorized" };
+  expect((await send()).status).toBe(403);
   const start = 100_000;
   const deadline = start + OTP_RESEND_COOLDOWN_MS;
   expect(otpResendSeconds(deadline, start)).toBe(60);

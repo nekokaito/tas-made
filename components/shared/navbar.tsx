@@ -29,6 +29,7 @@ export default function Header() {
   const itemCount = useCartStore(selectCartItemCount);
   const favoriteCount = useFavorites().displayCount;
   const session = useCustomerSession();
+  const customer = session.data?.customer;
 
   const navItems = [
     { href: "/", icon: Home, label: "Home" },
@@ -99,7 +100,7 @@ export default function Header() {
 
           {/* Right Icons */}
           <div className="flex items-center gap-4 md:gap-6">
-            <NotificationBell />
+            {customer && <NotificationBell />}
 
             <NavbarTooltip label="Bag">
               <BagTrigger
@@ -119,24 +120,26 @@ export default function Header() {
               </BagTrigger>
             </NavbarTooltip>
 
-            <NavbarTooltip label="Favorites">
-              <Link
-                href="/wishlist"
-                aria-label={`View favorites, ${favoriteCount} ${favoriteCount === 1 ? "item" : "items"}`}
-                className="relative flex-col items-center gap-1 hidden md:flex"
-              >
-                <Heart className="w-6 h-6 text-foreground" />
-                {favoriteCount > 0 && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute -right-3 -top-3 flex min-w-5 h-5 items-center justify-center rounded-full bg-accent px-1 text-xs font-bold text-primary-foreground"
-                  >
-                    {favoriteCount}
-                  </span>
-                )}
-              </Link>
-            </NavbarTooltip>
-            {session.data?.customer ? (
+            {customer && (
+              <NavbarTooltip label="Favorites">
+                <Link
+                  href="/wishlist"
+                  aria-label={`View favorites, ${favoriteCount} ${favoriteCount === 1 ? "item" : "items"}`}
+                  className="relative flex-col items-center gap-1 hidden md:flex"
+                >
+                  <Heart className="w-6 h-6 text-foreground" />
+                  {favoriteCount > 0 && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute -right-3 -top-3 flex min-w-5 h-5 items-center justify-center rounded-full bg-accent px-1 text-xs font-bold text-primary-foreground"
+                    >
+                      {favoriteCount}
+                    </span>
+                  )}
+                </Link>
+              </NavbarTooltip>
+            )}
+            {customer ? (
               <NavbarTooltip label="Profile">
                 <Link
                   href="/profile"

@@ -1,6 +1,10 @@
 import "server-only";
 import type { createClient } from "@/lib/supabase/server";
-import { checkAuthError, requireCustomer, signOutCustomer } from "./customer";
+import {
+  checkAuthError,
+  requireRegisteredCustomer,
+  signOutCustomer,
+} from "./customer";
 import { AuthError } from "./http";
 
 export async function verifyCustomerEmailOtp(
@@ -29,7 +33,7 @@ export async function verifyCustomerEmailOtp(
     );
 
   try {
-    await requireCustomer(supabase);
+    return await requireRegisteredCustomer(supabase);
   } catch (error) {
     await signOutCustomer(supabase);
     throw error;
