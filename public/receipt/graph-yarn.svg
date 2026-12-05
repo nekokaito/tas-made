@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="144" viewBox="0 0 390 144">
+  <defs>
+    <pattern id="grid" width="19" height="19" patternUnits="userSpaceOnUse" patternTransform="rotate(-12)">
+      <rect width="19" height="19" fill="#f3eaf2"/><path d="M19 0H0V19" fill="none" stroke="#ddc4d8" stroke-width=".8"/>
+    </pattern>
+    <clipPath id="ball"><ellipse cx="304" cy="54" rx="34" ry="37" transform="rotate(24 304 54)"/></clipPath>
+  </defs>
+  <path fill="url(#grid)" stroke="#e8dce6" d="M-6 -3H392V125l-11 3-9-2-9 4-10-3-9 3-12-4-10 3-12-2-11 3-12-5-11 2-10-4-12 4-11-2-12 5-11-2-12 6-12-5-10 1-8-8-10 1-7-6-9-1-9-7-8 1-9-7-10-2-9-9-9 1-9-6-10 1-9-6-8 1-10-7-7 1-9-10-7 1-8-8-7-1-9-9-7 1-8-9-7 1z"/>
+  <g fill="none" stroke="#ac729d" stroke-width="1.7" stroke-linecap="round">
+    <path d="M140 85c39 1 74-16 66-34-5-10-14-7-16 1-6-12-20-9-17 3 4 18 48 49 100 28"/>
+    <path stroke="#783654" stroke-width="3" d="m323 38 24-32"/><circle cx="349" cy="5" r="4" fill="#f7f6f9" stroke="#783654"/>
+    <ellipse cx="304" cy="54" rx="34" ry="37" transform="rotate(24 304 54)" fill="#f2deed"/>
+    <g clip-path="url(#ball)" stroke-width="2.4">
+      <path d="M265 28q41-13 79 40m-78-35q35-14 74 36m-77-30q34-16 74 33m-75-27q34-16 71 29m-69-23q30-14 68 27"/>
+      <path fill="#efdbea" d="M326 11q-52 26-35 84l13 2q-15-52 32-77z"/>
+      <path d="M325 15q-47 31-31 82m36-79q-46 31-32 79m36-76q-45 30-32 76m-28-45q-6 26 13 40m-9-41q-5 27 11 38"/>
+    </g>
+  </g>
+</svg>

@@ -95,11 +95,15 @@ export async function getCms(request: Request, path: string[]) {
   const table = tables[resource];
   if (path[1]) {
     const id = uuid.parse(path[1]);
-    const result = await supabase
-      .from(table)
-      .select("*")
-      .eq("id", id)
-      .maybeSingle();
+    const detailQuery =
+      resource === "orders"
+        ? supabase
+            .from("orders")
+            .select(
+              "*, payment_method:payment_methods!orders_checkout_payment_method_id_fkey(provider)",
+            )
+        : supabase.from(table).select("*");
+    const result = await detailQuery.eq("id", id).maybeSingle();
     checkDatabase(result.error);
     if (!result.data) throw new CmsError(404, "Record not found.");
     const related: Record<string, unknown> = {};
@@ -108,7 +112,7 @@ export async function getCms(request: Request, path: string[]) {
         readOrderRecords((from, to) =>
           supabase
             .from("order_items")
-            .select("*")
+            .select("*, product:products(image_url)")
             .eq("order_id", id)
             .order("id")
             .range(from, to),

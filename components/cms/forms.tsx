@@ -245,9 +245,6 @@ export function CmsForm({
               confirmed: form.has("confirmed"),
             };
             break;
-          case "profile":
-            data = { name: form.get("name"), phone: form.get("phone") || "" };
-            break;
           default:
             return;
         }
@@ -255,7 +252,7 @@ export function CmsForm({
       }}
     >
       <fieldset disabled={busy} className="space-y-4 disabled:opacity-60">
-        {["products", "categories", "profile"].includes(section) && (
+        {["products", "categories"].includes(section) && (
           <Field
             title={
               section === "products"
@@ -560,21 +557,6 @@ export function CmsForm({
               title="Active receiving account"
               checked={row ? !!row.is_active : true}
             />
-          </>
-        )}
-        {section === "profile" && (
-          <>
-            <Field title="Email">
-              <Input type="email" readOnly value={text(row, "email")} />
-            </Field>
-            <Field title="Phone">
-              <Input
-                name="phone"
-                type="tel"
-                maxLength={30}
-                defaultValue={text(row, "phone")}
-              />
-            </Field>
           </>
         )}
         {section === "users" && (

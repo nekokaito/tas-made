@@ -1,4 +1,4 @@
-export function customerPhotoUrl(
+export function profilePhotoUrl(
   imageUrl: string,
   size: 64 | 192,
   quality: "auto:eco" | 20 = "auto:eco",
@@ -21,3 +21,5 @@ export function customerPhotoUrl(
   }
   return imageUrl;
 }
+
+export { profilePhotoUrl as customerPhotoUrl };

@@ -5,6 +5,7 @@ import BottomNav from "./bottom-nav";
 import MusicToggle from "./music-toggle";
 import SakuraCursor from "./sakura-cursor";
 import StorefrontSounds from "./StorefrontSounds";
+import StorefrontPresence from "./StorefrontPresence";
 import dynamic from "next/dynamic";
 import { useBagDrawer } from "@/lib/bag-drawer-store";
 import OnboardingEntry from "@/components/onboarding/OnboardingEntry";
@@ -22,6 +23,7 @@ export default function StorefrontExtras() {
       <MusicToggle />
       <SakuraCursor />
       <StorefrontSounds />
+      <StorefrontPresence pathname={pathname} />
       <OnboardingEntry />
     </>
   );

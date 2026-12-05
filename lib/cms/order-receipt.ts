@@ -1,35 +1,41 @@
 import { z } from "zod";
 
 const money = z.number().finite().nonnegative();
+const provider = z.enum(["bkash", "nagad"]);
 const orderSchema = z.object({
   order_number: z.string().min(1),
+  created_at: z.string().datetime({ offset: true }),
   customer_name: z.string(),
   customer_email: z.string().nullish(),
   customer_phone: z.string(),
   delivery_address: z.string(),
+  subtotal: money,
+  discount_amount: money.nullish(),
   delivery_charge: money,
   total_amount: money,
+  payment_method: z.object({ provider }).nullish(),
 });
-
-const itemsSchema = z.array(
-  z.object({
-    item_name: z.string(),
-    quantity: z.number().int().positive(),
-    unit_price: money,
-  }),
-);
-
-const paymentsSchema = z.array(
-  z.object({
-    provider: z.string(),
-    transaction_id: z.string(),
-    status: z.enum(["pending", "verified", "rejected"]),
-  }),
-);
 
 const receiptSchema = z.object({
   record: orderSchema,
-  related: z.object({ items: itemsSchema, payments: paymentsSchema }),
+  related: z.object({
+    items: z.array(
+      z.object({
+        item_name: z.string(),
+        quantity: z.number().int().positive(),
+        unit_price: money,
+        custom_order_id: z.string().nullish(),
+        product: z.object({ image_url: z.string().nullish() }).nullish(),
+      }),
+    ),
+    payments: z.array(
+      z.object({
+        provider,
+        transaction_id: z.string().nullish(),
+        status: z.enum(["pending", "verified", "rejected"]),
+      }),
+    ),
+  }),
 });
 
 export function readOrderReceipt(detail: unknown) {
@@ -37,11 +43,20 @@ export function readOrderReceipt(detail: unknown) {
     record: order,
     related: { items, payments },
   } = receiptSchema.parse(detail);
-  const bkash = payments.filter((payment) => payment.provider === "bkash");
   const payment =
-    bkash.find(({ status }) => status === "verified") ??
-    bkash.find(({ status }) => status === "pending");
-  return { order, items, transactionId: payment?.transaction_id ?? null };
+    payments.find(({ status }) => status === "verified") ??
+    payments.find(({ status }) => status === "pending");
+  const method =
+    payment?.provider ??
+    order.payment_method?.provider ??
+    payments[0]?.provider;
+  return {
+    order,
+    items,
+    paymentMethod:
+      method === "bkash" ? "bKash" : method === "nagad" ? "Nagad" : null,
+    transactionId: payment?.transaction_id?.trim() || null,
+  };
 }
 
 export type OrderReceipt = ReturnType<typeof readOrderReceipt>;

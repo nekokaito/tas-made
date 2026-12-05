@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
+import CmsPageTitle from "@/components/cms/CmsPageTitle";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -41,14 +42,10 @@ export default function CmsReelsManager() {
     },
   });
 
-  if (list.isPending) return <SiteLoader label="Loading reels…" />;
-
   return (
     <section className="space-y-5" aria-labelledby="cms-reels-heading">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 id="cms-reels-heading" className="text-2xl font-semibold">
-          Reels
-        </h1>
+        <CmsPageTitle section="reels" id="cms-reels-heading" />
         <Button
           type="button"
           onClick={() => setEditing(null)}
@@ -57,6 +54,7 @@ export default function CmsReelsManager() {
           <Plus aria-hidden="true" /> Add reel
         </Button>
       </div>
+      {list.isPending && <SiteLoader label="Loading reels…" />}
       {notice && (
         <p role="status" className="text-sm text-[#5f4563]">
           {notice}

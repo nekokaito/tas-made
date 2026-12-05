@@ -151,6 +151,19 @@ test("checkout reserves stock once and sends a full, customer-owned bKash paymen
     assert.equal(receiptBeforePaying.record.order_number, "TAS-ORD001");
     assert.equal(receiptBeforePaying.related.items.length, 2);
     assert.deepEqual(receiptBeforePaying.related.payments, []);
+    assert.deepEqual(receiptBeforePaying.record.payment_method, {
+      provider: "bkash",
+    });
+    assert.deepEqual(
+      receiptBeforePaying.related.items.find((item) => !item.custom_order_id)
+        .product,
+      { image_url: "/bear.png" },
+    );
+    assert.equal(
+      receiptBeforePaying.related.items.find((item) => item.custom_order_id)
+        .product,
+      null,
+    );
     assert.deepEqual(
       (
         await db.query("select stock from public.products where id=$1", [

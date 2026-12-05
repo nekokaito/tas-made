@@ -719,6 +719,7 @@ export type Database = {
         Args: { p_verified: boolean | null };
         Returns: Database["public"]["Tables"]["orders"]["Row"][];
       };
+      cms_live_visitor_count: { Args: never; Returns: number };
       cms_notification_summary: { Args: never; Returns: Json };
       cms_review_payment: {
         Args: {
@@ -736,6 +737,14 @@ export type Database = {
           p_note: string | null;
         };
         Returns: undefined;
+      };
+      cms_save_admin_photo: {
+        Args: {
+          p_image_url: string | null;
+          p_public_id: string | null;
+          p_expected_public_id: string | null;
+        };
+        Returns: string;
       };
       cms_save_category: {
         Args: {
@@ -833,6 +842,18 @@ export type Database = {
           p_image_public_id: string | null;
         };
         Returns: string;
+      };
+      record_storefront_page_view: {
+        Args: {
+          p_browser_id: string | null;
+          p_view_id: string | null;
+          p_page_path: string | null;
+        };
+        Returns: undefined;
+      };
+      record_storefront_presence: {
+        Args: { p_session_id: string | null };
+        Returns: undefined;
       };
     };
     Enums: { [_ in never]: never };

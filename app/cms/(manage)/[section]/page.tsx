@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
 import { CmsModule } from "@/components/cms/module";
+import CmsGuide from "@/components/cms/CmsGuide";
+import CmsProfile from "@/components/cms/CmsProfile";
 import CmsNotifications from "@/components/cms/CmsNotifications";
 import CmsReelsManager from "@/components/reels/CmsReelsManager";
 import { labels } from "@/lib/cms/client";
@@ -18,6 +20,8 @@ export default async function CmsSection({
   searchParams,
 }: CmsSectionProps) {
   const { section } = await params;
+  if (section === "guide") return <CmsGuide />;
+  if (section === "profile") return <CmsProfile />;
   if (section === "reels") return <CmsReelsManager />;
   if (section === "notifications") return <CmsNotifications />;
   if (!Object.hasOwn(labels, section)) notFound();

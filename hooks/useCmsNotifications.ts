@@ -1,11 +1,17 @@
 "use client";
 
 import { createContext, useContext, useEffect, useRef } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { cmsApi } from "@/lib/cms/client";
 import {
   cmsNotificationSection,
   type CmsNotification,
+  type CmsNotificationPage,
   type CmsNotificationSummary,
   type NotificationQueue,
 } from "@/lib/cms/notifications";
@@ -17,6 +23,18 @@ import {
 import { createClient } from "@/lib/supabase/client";
 
 export const CmsAdminId = createContext("");
+
+export function useCmsNotificationInbox(page: number, enabled = true) {
+  const adminId = useContext(CmsAdminId);
+  return useQuery({
+    queryKey: ["cms", "notifications", adminId, "inbox", page],
+    queryFn: ({ signal }) =>
+      cmsApi<CmsNotificationPage>(`notifications?page=${page}`, { signal }),
+    enabled,
+    placeholderData: keepPreviousData,
+    refetchInterval: 20_000,
+  });
+}
 
 export function useCmsNotificationSummary(adminId: string) {
   return useQuery({

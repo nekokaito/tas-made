@@ -1,0 +1,32 @@
+import {
+  Bell,
+  BookOpen,
+  ChartNoAxesCombined,
+  ClipboardList,
+  CreditCard,
+  LayoutDashboard,
+  MessageSquareText,
+  Package,
+  Tags,
+  UserRound,
+  Users,
+  Video,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
+
+export const cmsSectionIcons: Record<string, LucideIcon> = {
+  dashboard: LayoutDashboard,
+  guide: BookOpen,
+  products: Package,
+  reels: Video,
+  categories: Tags,
+  users: Users,
+  "custom-orders": MessageSquareText,
+  orders: ClipboardList,
+  payments: CreditCard,
+  "payment-methods": Wallet,
+  notifications: Bell,
+  analytics: ChartNoAxesCombined,
+  profile: UserRound,
+};

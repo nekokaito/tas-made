@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { requireCustomer } from "@/lib/auth/customer";
 import { AuthError, authEndpoint, sameOrigin } from "@/lib/auth/http";
-import { cleanupCustomerPhoto } from "@/lib/auth/photo";
+import { cleanupProfilePhoto } from "@/lib/auth/photo";
 import { readImageForm, uploadImage } from "@/lib/media";
 
 export const runtime = "nodejs";
@@ -35,7 +35,7 @@ export async function POST(request: Request) {
       p_expected: current.data.updated_at,
     });
     if (result.error) {
-      await cleanupCustomerPhoto(supabase, customer.id, asset.public_id);
+      await cleanupProfilePhoto(supabase, "users", customer.id, asset.public_id);
       if (result.error.code === "40001")
         throw new AuthError(
           409,
@@ -46,7 +46,7 @@ export async function POST(request: Request) {
       throw new AuthError(503, "Your photo couldn't be saved. Please retry.");
     }
     if (result.data)
-      await cleanupCustomerPhoto(supabase, customer.id, result.data);
+      await cleanupProfilePhoto(supabase, "users", customer.id, result.data);
     return { imageUrl: asset.secure_url };
   });
 }

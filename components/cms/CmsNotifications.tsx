@@ -3,33 +3,25 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useContext, useState } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, Bell } from "lucide-react";
+import CmsPageTitle from "@/components/cms/CmsPageTitle";
 import SiteLoader from "@/components/shared/site-loader";
 import { Button } from "@/components/ui/button";
 import {
   CmsAdminId,
+  useCmsNotificationInbox,
   useCmsNotificationSummary,
   useMarkCmsNotificationRead,
 } from "@/hooks/useCmsNotifications";
-import { cmsApi, display } from "@/lib/cms/client";
-import {
-  cmsNotificationHref,
-  type CmsNotificationPage,
-} from "@/lib/cms/notifications";
+import { display } from "@/lib/cms/client";
+import { cmsNotificationHref } from "@/lib/cms/notifications";
 
 export default function CmsNotifications() {
   const router = useRouter();
   const adminId = useContext(CmsAdminId);
   const [page, setPage] = useState(1);
   const summary = useCmsNotificationSummary(adminId);
-  const inbox = useQuery({
-    queryKey: ["cms", "notifications", adminId, "inbox", page],
-    queryFn: ({ signal }) =>
-      cmsApi<CmsNotificationPage>(`notifications?page=${page}`, { signal }),
-    placeholderData: keepPreviousData,
-    refetchInterval: 20_000,
-  });
+  const inbox = useCmsNotificationInbox(page);
   const markRead = useMarkCmsNotificationRead();
   const newest = summary.data?.newest;
   const total = inbox.data?.total ?? 0;
@@ -43,12 +35,7 @@ export default function CmsNotifications() {
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1
-            id="cms-inbox-heading"
-            className="text-2xl font-semibold sm:text-3xl"
-          >
-            Notifications
-          </h1>
+          <CmsPageTitle section="notifications" id="cms-inbox-heading" />
           {summary.data && (
             <p className="mt-1 text-sm text-muted-foreground">
               {summary.data.counts.notifications} unread

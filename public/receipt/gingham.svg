@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="794" height="138" viewBox="0 0 794 138">
+  <defs>
+    <pattern id="checks" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(12)">
+      <rect width="28" height="28" fill="#f4eaf2"/><g fill="#d0b1d1" fill-opacity=".38"><rect width="14" height="28"/><rect width="28" height="14"/></g>
+    </pattern>
+    <pattern id="stitches" width="7" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-15)">
+      <rect width="7" height="6" fill="#c79bbd"/><path d="M0 0q0 3 3.5 5Q7 3 7 0" fill="none" stroke="#e8cfe1" stroke-width="1.8"/>
+    </pattern>
+  </defs>
+  <path fill="url(#checks)" stroke="#dac4d8" d="M-2 25C140 61 192 134 370 135S567 87 637 99s89-52 159-55v99H-2Z"/>
+  <path d="M552 111c26-1 56-24 48-39-5-6-10-4-12 2-7-8-15-2-10 6 20 33 59 18 72-24" fill="none" stroke="#a96a9a" stroke-dasharray="4 4" stroke-linecap="round"/>
+  <path d="M652 65c-8-12-26-29-22-40 3-11 16-13 22-2 8-12 21-9 23 2 3 14-13 31-23 40Z" fill="url(#stitches)" stroke="#b48ba9" transform="rotate(12 652 40)"/>
+</svg>

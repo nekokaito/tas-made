@@ -5,7 +5,6 @@ import Image from "next/image";
 import { ReferenceImageViewer } from "./reference-image-viewer";
 import SiteLoader from "@/components/shared/site-loader";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   keepPreviousData,
   useMutation,
@@ -13,6 +12,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import {
+  BookOpen,
   Pencil,
   Plus,
   RefreshCw,
@@ -53,6 +53,8 @@ import OrderCards from "@/components/cms/OrderCards";
 import DownloadReceiptButton from "@/components/orders/DownloadReceiptButton";
 import OrderStatus from "@/components/cms/OrderStatus";
 import CmsMetricCards from "@/components/cms/CmsMetricCards";
+import CmsLiveVisitorCount from "@/components/cms/CmsLiveVisitorCount";
+import CmsPageTitle from "@/components/cms/CmsPageTitle";
 import { useMarkCmsNotificationRead } from "@/hooks/useCmsNotifications";
 import {
   notificationQueues,
@@ -383,6 +385,7 @@ function Dashboard({ analytics = false }: { analytics?: boolean }) {
   });
   return (
     <div className="mt-6 space-y-5">
+      <CmsLiveVisitorCount />
       <div className="flex flex-wrap gap-3 rounded-xl border bg-white p-4">
         <label className="space-y-2 text-sm">
           From (Dhaka)
@@ -421,9 +424,8 @@ function Dashboard({ analytics = false }: { analytics?: boolean }) {
         <CmsMetricCards metrics={query.data.metrics} analytics={analytics} />
       )}
       <p className="text-xs leading-5 text-muted-foreground">
-        Sessions are distinct session IDs, not exact unique people. Verified
-        gross receipts are not net revenue. Visitor ingestion is not connected
-        to the storefront yet.
+        A browser starts a new session after 30 minutes without a page view.
+        Gross receipts total verified payments.
       </p>
     </div>
   );
@@ -440,7 +442,6 @@ export function CmsModule({
   orderSearch = "",
   recordId,
 }: CmsModuleProps) {
-  const router = useRouter();
   const cache = useQueryClient();
   const [search, setSearch] = useState(orderSearch);
   const [q, setQ] = useState(orderSearch);
@@ -488,11 +489,6 @@ export function CmsModule({
     enabled: listing,
     placeholderData: keepPreviousData,
   });
-  const profile = useQuery({
-    queryKey: ["cms", "profile"],
-    queryFn: () => cmsApi<CmsDetail>("profile"),
-    enabled: section === "profile",
-  });
   const categories = useQuery({
     queryKey: ["cms", "filter-categories"],
     queryFn: () => cmsApi<CmsList>("categories?pageSize=100&sort=name"),
@@ -530,7 +526,7 @@ export function CmsModule({
     }) => {
       const multipart = data instanceof FormData;
       return cmsApi(
-        `${section}${row && section !== "profile" ? `/${row.id}` : ""}`,
+        `${section}${row ? `/${row.id}` : ""}`,
         {
           method: remove ? "DELETE" : row ? "PATCH" : "POST",
           ...(!multipart && {
@@ -548,7 +544,6 @@ export function CmsModule({
       await cache.invalidateQueries({ queryKey: ["cms"] });
       if (section === "products")
         await cache.invalidateQueries({ queryKey: ["catalog"] });
-      if (section === "profile") router.refresh();
     },
   });
   const activeMutation = useMutation({
@@ -685,14 +680,16 @@ export function CmsModule({
   );
   return (
     <>
-      <p className="mb-8 text-xs text-muted-foreground">CMS / {title}</p>
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            A little care for every part of your store.
-          </p>
-        </div>
+        <CmsPageTitle section={section} />
+        {section === "dashboard" && (
+          <Button variant="outline" asChild>
+            <Link href="/cms/guide">
+              <BookOpen aria-hidden="true" />
+              {labels.guide}
+            </Link>
+          </Button>
+        )}
         {listing && (
           <div className="flex flex-wrap gap-2">
             <Button
@@ -734,31 +731,6 @@ export function CmsModule({
       )}
       {["dashboard", "analytics"].includes(section) && (
         <Dashboard analytics={section === "analytics"} />
-      )}
-      {section === "profile" && (
-        <div className="mt-6 max-w-xl rounded-xl border bg-white p-6">
-          {profile.isPending && (
-            <SiteLoader label="Loading your profile…" inline />
-          )}
-          {profile.isError && (
-            <Failure
-              error={profile.error}
-              retry={() => void profile.refetch()}
-            />
-          )}
-          {profile.data && (
-            <CmsForm
-              section="profile"
-              row={profile.data.record}
-              busy={mutation.isPending}
-              error={mutation.error?.message || ""}
-              onSubmit={(data) =>
-                mutation.mutate({ data, row: profile.data.record })
-              }
-              onCancel={() => router.push("/cms/dashboard")}
-            />
-          )}
-        </div>
       )}
       {listing && (
         <section

@@ -653,22 +653,61 @@ try {
   );
   assert.equal((await request("/api/auth/session")).status, 200);
   assert.equal((await request("/api/cms/session")).status, 200);
-  for (const section of [
-    "dashboard",
-    "products",
-    "categories",
-    "users",
-    "orders",
-    "payments",
-    "custom-orders",
-    "payment-methods",
-    "analytics",
-    "notifications",
-    "profile",
+  for (const [section, title, icon] of [
+    ["dashboard", "Dashboard", "layout-dashboard"],
+    ["products", "Products", "package"],
+    ["reels", "Reels", "video"],
+    ["categories", "Categories", "tags"],
+    ["users", "Customers", "users"],
+    ["orders", "Orders", "clipboard-list"],
+    ["payments", "Payments", "credit-card"],
+    ["custom-orders", "Custom requests", "message-square-text"],
+    ["payment-methods", "Receiving accounts", "wallet"],
+    ["analytics", "Analytics", "chart-no-axes-combined"],
+    ["notifications", "Notifications", "bell"],
+    ["profile", "My profile", "user-round"],
   ]) {
     const page = await request(`/cms/${section}`);
     assert.equal(page.status, 200, `Admin page renders: ${section}`);
-    assert.match(await page.text(), /Local test admin/);
+    const pageHtml = await page.text();
+    assert.match(pageHtml, /Local test admin/);
+    const heading = pageHtml.match(/<h1\b[^>]*>.*?<\/h1>/s)?.[0];
+    assert.ok(heading, `Page heading renders: ${section}`);
+    assert.match(heading, new RegExp(`<span>${title}</span>`));
+    assert.match(
+      heading,
+      new RegExp(
+        `<svg\\b(?=[^>]*\\blucide-${icon}\\b)(?=[^>]*aria-hidden="true")`,
+      ),
+    );
+    assert.doesNotMatch(
+      pageHtml,
+      /CMS \/ |A little care for every part of your store\./,
+    );
+    if (section === "dashboard") {
+      const header = pageHtml.match(/<header\b[^>]*>.*?<\/header>/s)?.[0];
+      assert.ok(header);
+      assert.match(header, /aria-label="Open CMS menu"/);
+      assert.match(header, /aria-label="View storefront \(opens in a new tab\)"/);
+      assert.doesNotMatch(header, /lucide-arrow-up-right/);
+      const sidebar = pageHtml.match(/<aside\b[^>]*>.*?<\/aside>/s)?.[0];
+      assert.ok(sidebar);
+      assert.match(sidebar, />Store management<\/span>/);
+      assert.match(
+        sidebar,
+        /<button\b(?=[^>]*aria-label="Settings")(?=[^>]*aria-haspopup="menu")(?=[^>]*aria-expanded="false")/,
+      );
+      assert.doesNotMatch(sidebar, /aria-label="Sign out"|lucide-log-out/);
+      assert.doesNotMatch(sidebar, />\s*(?:STORE MANAGEMENT|Settings|Sign out)\s*</);
+      assert.match(
+        header,
+        /<button\b(?=[^>]*aria-label="Notifications")(?=[^>]*aria-haspopup="dialog")(?=[^>]*aria-expanded="false")/,
+      );
+      assert.doesNotMatch(
+        header,
+        />Notifications<|href="\/cms\/notifications"/,
+      );
+    }
   }
   result = await request("/api/cms/products");
   assert.equal(result.status, 200);
@@ -805,7 +844,7 @@ try {
     "Customer logout preserves CMS login",
   );
   console.log(
-    "CMS HTTP integration passed: guest/customer denial, CSRF, login/logout, 11 admin pages, no-store responses, validation. Local stub only.",
+    "CMS HTTP integration passed: guest/customer denial, CSRF, login/logout, 12 admin pages, no-store responses, validation. Local stub only.",
   );
 } catch (error) {
   console.error(output);

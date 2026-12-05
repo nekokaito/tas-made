@@ -41,8 +41,10 @@ test("the receipt keeps the saved customer details, billed items, totals and bKa
   const read = (payments: unknown[]) =>
     readOrderReceipt({ record: order, related: { items: [item], payments } });
 
-  assert.deepEqual(read([pending, nagad, confirmed]), {
+  assert.deepEqual(read([pending, confirmed, nagad]), {
     order: {
+      created_at: order.created_at,
+      subtotal: order.subtotal,
       order_number: order.order_number,
       customer_name: order.customer_name,
       customer_email: order.customer_email,
@@ -52,11 +54,35 @@ test("the receipt keeps the saved customer details, billed items, totals and bKa
       total_amount: 280,
     },
     items: [item],
+    paymentMethod: "bKash",
     transactionId: "VERIFIED123",
   });
-  assert.equal(read([pending, nagad]).transactionId, "TXN123");
-  assert.equal(read([rejected, nagad]).transactionId, null);
+  assert.equal(read([pending, nagad]).transactionId, "NAGAD123");
+  assert.equal(read([rejected]).transactionId, null);
   assert.equal(read([]).transactionId, null);
+  assert.equal(read([nagad]).paymentMethod, "Nagad");
+  const discounted = readOrderReceipt({
+    record: {
+      ...order,
+      discount_amount: 20,
+      total_amount: 260,
+      payment_method: { provider: "bkash" },
+    },
+    related: {
+      items: [
+        { ...item, product: { image_url: "/bear.png" } },
+        { ...item, custom_order_id: "custom" },
+      ],
+      payments: [],
+    },
+  });
+  assert.equal(discounted.order.discount_amount, 20);
+  assert.equal(discounted.order.total_amount, 260);
+  assert.equal(discounted.paymentMethod, "bKash");
+  assert.deepEqual(
+    discounted.items.map((i) => i.product?.image_url),
+    ["/bear.png", undefined],
+  );
   assert.equal(
     readOrderReceipt({
       record: { ...order, customer_email: null },

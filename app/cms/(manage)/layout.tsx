@@ -17,7 +17,12 @@ export default async function ManagementLayout({
     <CmsShell
       key={session.admin.id}
       adminId={session.admin.id}
-      name={session.admin.name}
+      profile={{
+        name: session.admin.name,
+        email: session.admin.email,
+        phone: session.admin.phone,
+        image_url: session.admin.image_url,
+      }}
     >
       {children}
     </CmsShell>

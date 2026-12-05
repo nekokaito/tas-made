@@ -79,6 +79,59 @@ after(async () => {
   await db?.close();
 });
 
+test("admins can save only their own photo and stale replacements preserve the current image", async () => {
+  const save = "select public.cms_save_admin_photo($1,$2,$3) as previous";
+  const first = `tasmade/admins/${admin}/00000000-0000-4000-8000-000000000011`;
+  const second = `tasmade/admins/${admin}/00000000-0000-4000-8000-000000000012`;
+  const url = (id) =>
+    `https://res.cloudinary.com/local/image/upload/v123/${id}.png`;
+
+  await assert.rejects(actor(customer, save, [url(first), first, null]), {
+    code: "42501",
+  });
+  await assert.rejects(
+    db.transaction(async (tx) => {
+      await tx.exec("set local role anon");
+      return tx.query(save, [url(first), first, null]);
+    }),
+    { code: "42501" },
+  );
+  await assert.rejects(
+    adminCall("update public.admins set image_url = $1 where id = $2", [
+      url(first),
+      admin,
+    ]),
+    { code: "42501" },
+  );
+  const otherAccountPath = first.replace(admin, customer);
+  await assert.rejects(
+    adminCall(save, [url(otherAccountPath), otherAccountPath, null]),
+    { code: "23514" },
+  );
+  await assert.rejects(adminCall(save, [url(second), first, null]), {
+    code: "23514",
+  });
+  assert.equal(
+    (await adminCall(save, [url(first), first, null])).rows[0].previous,
+    null,
+  );
+  await assert.rejects(adminCall(save, [url(second), second, null]), {
+    code: "40001",
+  });
+  assert.equal(
+    (await adminCall(save, [url(second), second, first])).rows[0].previous,
+    first,
+  );
+  const { rows } = await db.query(
+    "select image_url, image_public_id from public.admins where id = $1",
+    [admin],
+  );
+  assert.deepEqual(rows[0], {
+    image_url: url(second),
+    image_public_id: second,
+  });
+});
+
 test("admin can save a personal payment method and unknown account types are rejected", async () => {
   const sql =
     "select public.cms_save_payment_method(null,'nagad','Store','01700000002',$1,false) id";

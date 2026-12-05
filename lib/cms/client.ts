@@ -83,6 +83,7 @@ export function display(value: Json | undefined, key = ""): string {
 }
 export const labels: Record<string, string> = {
   dashboard: "Dashboard",
+  guide: "Guide Section",
   products: "Products",
   reels: "Reels",
   categories: "Categories",
