@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Search } from "lucide-react";
 
 import { catalogCategories, filterCatalog } from "@/lib/catalog-filters";
+import ProductSearchEmpty from "@/components/products/ProductSearchEmpty";
 import ProductGrid from "@/components/products/product-grid";
 import CatalogState from "@/components/products/catalog-state";
 import { useCatalog } from "@/hooks/useCatalog";
@@ -19,8 +20,8 @@ export default function ProductCatalog() {
   const filteredProducts = filterCatalog(products, activeCategory, searchQuery);
 
   return (
-    <div className="min-h-screen bg-transparent flex flex-col">
-      <main className="flex-1 overflow-y-auto pb-24 md:pb-8">
+    <div className="min-h-svh bg-transparent flex flex-col">
+      <div className="flex flex-1 flex-col overflow-y-auto pb-24 md:pb-8">
         {/* Search Bar */}
         <div className="px-4 md:px-8 py-4 md:py-6">
           <div className="flex items-center gap-3 bg-secondary rounded-full px-4 py-3 md:py-4">
@@ -65,15 +66,10 @@ export default function ProductCatalog() {
           {filteredProducts.length > 0 ? (
             <ProductGrid products={filteredProducts} />
           ) : (
-            <p
-              className="px-4 py-8 text-center text-muted-foreground md:px-8"
-              role="status"
-            >
-              No products match your search or category.
-            </p>
+            <ProductSearchEmpty />
           )}
         </CatalogState>
-      </main>
+      </div>
     </div>
   );
 }

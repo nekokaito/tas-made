@@ -7,14 +7,20 @@ import SiteLoader from "@/components/shared/site-loader";
 export default function CatalogState({
   query,
   emptyMessage,
+  loading,
   children,
 }: {
   query: ReturnType<typeof useCatalog>;
   emptyMessage?: string;
+  loading?: ReactNode;
   children?: ReactNode;
 }) {
   if (query.isPending)
-    return <SiteLoader inline label="Gathering your handmade favorites…" />;
+    return (
+      loading ?? (
+        <SiteLoader inline label="Gathering your handmade favorites…" />
+      )
+    );
   if (query.isError && !query.data)
     return (
       <div role="alert" className="p-6 text-center">

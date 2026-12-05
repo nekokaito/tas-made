@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "test:auth": "bun test test/auth-validation.test.ts test/auth-api.test.mjs test/customer-avatar.test.ts test/session.test.mjs && bun test test/session-refresh.test.mjs && bun test test/customer-photo.test.mjs && node --test test/customer-signup.database.test.mjs test/session.database.test.mjs",
-    "test:catalog": "bun test test/catalog.test.mjs test/product-url.test.ts test/product-images.test.ts",
+    "test:catalog": "bun test test/catalog.test.mjs test/product-url.test.ts test/product-images.test.ts test/product-search-empty.test.tsx",
     "test:bag": "bun test test/bag-drawer.test.tsx",
     "test:loader": "bun test test/site-loader.test.tsx",
     "test:sounds": "bun test test/sound-effects.test.mjs",

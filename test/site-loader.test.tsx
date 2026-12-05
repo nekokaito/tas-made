@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import NewArrivals from "@/components/home/new-arrivals";
 import SiteLoader from "../components/shared/site-loader";
 import CatalogState from "../components/products/catalog-state";
 import type { useCatalog } from "@/hooks/useCatalog";
@@ -92,4 +94,24 @@ test("a background catalog failure keeps the displayed products", () => {
   );
   assert.match(markup, /Products ready/);
   assert.doesNotMatch(markup, /role="alert"|role="status"/);
+});
+
+test("the homepage covers the first catalog load with a solid viewport loader", () => {
+  const queryClient = new QueryClient();
+  const render = () =>
+    renderToStaticMarkup(
+      <QueryClientProvider client={queryClient}>
+        <NewArrivals />
+      </QueryClientProvider>,
+    );
+
+  const pending = render();
+  assert.match(pending, /role="status"/);
+  assert.match(pending, /Loading the homepage…/);
+  assert.doesNotMatch(pending, /New products are coming soon/);
+
+  queryClient.setQueryData(["catalog"], { products: [], revision: "test" });
+  const settled = render();
+  assert.doesNotMatch(settled, /Loading the homepage…/);
+  assert.match(settled, /New products are coming soon/);
 });

@@ -4,8 +4,18 @@
   isolation: isolate;
   z-index: 0;
   position: relative;
-  padding-bottom: 32px;
+  padding-bottom: 56px;
 }
+
+/* Lift the homepage stacking context while the viewport loader is present. */
+.home:has(.catalogLoader) {
+  z-index: 70;
+}
+
+.catalogLoader {
+  --site-loader-background: #f8eef6;
+}
+
 .storefrontSection {
   display: grid;
   grid-template-columns: minmax(0, 960px) minmax(280px, 1fr);
@@ -534,6 +544,6 @@
 
 @media (max-width: 767px) {
   .home {
-    padding-bottom: 20px;
+    padding-bottom: 32px;
   }
 }

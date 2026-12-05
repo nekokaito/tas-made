@@ -9,6 +9,17 @@ test("the story precedes the counter in homepage reading order", () => {
   assert.match(page, /<StorefrontStory \/>\s*<CrochetCounter \/>/);
 });
 
+test("the homepage leaves space below the counter before the footer", () => {
+  const styles = readFileSync(
+    new URL("../components/home/home.module.css", import.meta.url),
+    "utf8",
+  );
+  const homeRules = Array.from(styles.matchAll(/\.home\s*\{([^}]+)\}/g));
+
+  assert.match(homeRules[0][1], /padding-bottom: 56px;/);
+  assert.match(homeRules.at(-1)?.[1] ?? "", /padding-bottom: 32px;/);
+});
+
 test("the crochet counter offers both shop routes and keyboard-operable shopkeepers and bell before hydration", () => {
   const html = renderToStaticMarkup(<CrochetCounter />);
   for (const [href, label] of [

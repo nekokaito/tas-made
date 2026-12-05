@@ -4,7 +4,7 @@
   z-index: 60;
   display: grid;
   place-items: center;
-  background: var(--page-background);
+  background: var(--site-loader-background, var(--page-background));
   color: #783c5e;
 }
 .mark {

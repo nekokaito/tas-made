@@ -4,17 +4,19 @@ export default function SiteLoader({
   label = "Loading…",
   compact = false,
   inline = false,
+  className = "",
 }: {
   label?: string;
   compact?: boolean;
   inline?: boolean;
+  className?: string;
 }) {
   return (
     <div
       role="status"
       aria-live="polite"
       aria-atomic="true"
-      className={`${styles.loader} ${compact ? styles.compact : inline ? styles.inline : ""}`}
+      className={`${styles.loader} ${compact ? styles.compact : inline ? styles.inline : ""} ${className}`}
     >
       <span className="sr-only">{label}</span>
       <div className={styles.mark} aria-hidden="true">

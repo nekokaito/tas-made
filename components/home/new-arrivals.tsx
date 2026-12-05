@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import ProductGrid from "@/components/products/product-grid";
 import CatalogState from "@/components/products/catalog-state";
+import SiteLoader from "@/components/shared/site-loader";
 import { useCatalog } from "@/hooks/useCatalog";
 import styles from "./home.module.css";
 
@@ -40,6 +41,12 @@ export default function NewArrivals() {
         <CatalogState
           query={catalog}
           emptyMessage="New products are coming soon."
+          loading={
+            <SiteLoader
+              className={styles.catalogLoader}
+              label="Loading the homepage…"
+            />
+          }
         >
           <ProductGrid products={latestProducts} />
         </CatalogState>
