@@ -111,6 +111,40 @@ export type Database = {
         Update: Partial<Database["public"]["Tables"]["categories"]["Insert"]>;
         Relationships: [];
       };
+      cms_notifications: {
+        Row: {
+          id: string;
+          admin_id: string;
+          kind: string;
+          record_id: string;
+          title: string;
+          message: string;
+          is_read: boolean;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          admin_id: string;
+          kind: string;
+          record_id: string;
+          title: string;
+          message: string;
+          is_read?: boolean;
+          created_at?: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["cms_notifications"]["Insert"]
+        >;
+        Relationships: [
+          {
+            foreignKeyName: "cms_notifications_admin_id_fkey";
+            columns: ["admin_id"];
+            isOneToOne: false;
+            referencedRelation: "admins";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       custom_orders: {
         Row: {
           id: string;
@@ -170,6 +204,32 @@ export type Database = {
           },
           {
             foreignKeyName: "custom_orders_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      customer_complaints: {
+        Row: {
+          id: string;
+          user_id: string;
+          message: string;
+          created_at: string;
+        };
+        Insert: {
+          id: string;
+          user_id: string;
+          message: string;
+          created_at?: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["customer_complaints"]["Insert"]
+        >;
+        Relationships: [
+          {
+            foreignKeyName: "customer_complaints_user_id_fkey";
             columns: ["user_id"];
             isOneToOne: false;
             referencedRelation: "users";
@@ -659,6 +719,7 @@ export type Database = {
         Args: { p_verified: boolean | null };
         Returns: Database["public"]["Tables"]["orders"]["Row"][];
       };
+      cms_notification_summary: { Args: never; Returns: Json };
       cms_review_payment: {
         Args: {
           p_id: string | null;
@@ -757,6 +818,10 @@ export type Database = {
           p_sender: string | null;
           p_transaction: string | null;
         };
+        Returns: string;
+      };
+      customer_submit_complaint: {
+        Args: { p_id: string | null; p_message: string | null };
         Returns: string;
       };
       customer_submit_request: {

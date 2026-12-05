@@ -11,6 +11,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import ForgotPasswordPage from "@/app/forgot-password/page";
 import LoginPage from "@/app/login/page";
 import SignupPage from "@/app/signup/page";
+import ReelStory from "@/components/home/reel-story";
 import SparkleButton from "@/components/shared/SparkleButton";
 import BottomNav from "@/components/shared/bottom-nav";
 import Header from "@/components/shared/navbar";
@@ -40,6 +41,20 @@ const signedIn: Session = {
   },
   expiresAt: Date.now() + 60_000,
 };
+
+test("the homepage reel story links to the custom-order page with decorative sparkles", () => {
+  const markup = renderToStaticMarkup(<ReelStory />);
+  assert.match(
+    markup,
+    /<a\b[^>]*href="\/custom-order"[^>]*><span[^>]*aria-hidden="true">(?:<span data-button-star="true"><\/span>){3}<\/span><svg[^>]*aria-hidden="true"[^>]*>.*?<\/svg>Make Your Custom Order<\/a>/,
+  );
+});
+
+test("the homepage reel story centers its custom-order link on phones", () => {
+  const markup = renderToStaticMarkup(<ReelStory />);
+  const link = markup.match(/<a\b[^>]*href="\/custom-order"[^>]*>/)?.[0] ?? "";
+  assert.match(link, /max-sm:mx-auto max-sm:flex max-sm:w-fit/);
+});
 
 function renderNavigation(session?: Session) {
   const client = new QueryClient();

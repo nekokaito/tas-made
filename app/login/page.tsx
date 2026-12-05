@@ -30,7 +30,11 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           : undefined
       }
       successPath={
-        next === "checkout" ? checkoutReturnPath(order, attempt) : "/profile"
+        next === "checkout"
+          ? checkoutReturnPath(order, attempt)
+          : next === "complaint"
+            ? "/complaint"
+            : "/profile"
       }
     />
   );

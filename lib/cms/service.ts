@@ -35,7 +35,6 @@ const tables = {
   orders: "orders",
   payments: "payments",
   "payment-methods": "payment_methods",
-  notifications: "notifications",
 } as const;
 const searchColumns: Record<Resource, string[]> = {
   products: ["name", "product_code"],
@@ -45,7 +44,6 @@ const searchColumns: Record<Resource, string[]> = {
   orders: ["order_number", "customer_name", "customer_phone"],
   payments: ["transaction_id", "sender_number", "receiver_number"],
   "payment-methods": ["account_name", "account_number"],
-  notifications: ["title"],
 };
 const paginationInput = z.coerce.number().int().min(1);
 
@@ -167,6 +165,15 @@ export async function getCms(request: Request, path: string[]) {
         .single();
       checkDatabase(order.error);
       related.order = order.data;
+      if (order.data) {
+        const customer = await supabase
+          .from("users")
+          .select("name,image_url")
+          .eq("id", order.data.user_id)
+          .maybeSingle();
+        checkDatabase(customer.error);
+        related.customer = customer.data;
+      }
     }
     if (resource === "custom-orders") {
       const item = await supabase

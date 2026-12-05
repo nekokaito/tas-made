@@ -60,11 +60,7 @@ function ReelPlayer({ src, poster, title }: ReelVideoProps) {
 
   return (
     <figure className={styles.reel}>
-      <div className={styles.header}>
-        <Flower2 size={17} strokeWidth={1.4} aria-hidden="true" />
-        <span>Crochet diary</span>
-        <span className={styles.dot} aria-hidden="true" />
-      </div>
+      <div className={styles.header}></div>
       <div className={styles.frame}>
         <video
           ref={video}

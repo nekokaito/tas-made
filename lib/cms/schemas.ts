@@ -129,7 +129,6 @@ export const resources = [
   "orders",
   "payments",
   "payment-methods",
-  "notifications",
 ] as const;
 export type Resource = (typeof resources)[number];
 export const resourceInput = z.enum(resources);

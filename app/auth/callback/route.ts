@@ -16,6 +16,7 @@ export async function GET(request: Request) {
     google && params.get("next") === "checkout"
       ? checkoutReturnPath(params.get("order"), params.get("attempt"))
       : null;
+  const complaint = google && params.get("next") === "complaint";
   function errorDestination(error: string) {
     const query = new URLSearchParams({ error });
     if (checkout) {
@@ -23,7 +24,7 @@ export async function GET(request: Request) {
       for (const [key, value] of new URLSearchParams(checkout.split("?")[1])) {
         query.set(key, value);
       }
-    }
+    } else if (complaint) query.set("next", "complaint");
     return `${errorPage}?${query}`;
   }
   let destination = errorDestination(google ? "google" : "confirmation");
@@ -42,7 +43,7 @@ export async function GET(request: Request) {
     if (result && !result.error) {
       try {
         await requireRegisteredCustomer(supabase);
-        destination = checkout ?? "/profile";
+        destination = checkout ?? (complaint ? "/complaint" : "/profile");
       } catch {
         destination = errorDestination("account");
         await signOutCustomer(supabase);

@@ -29,6 +29,12 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import CmsUnreadBadge from "@/components/cms/CmsUnreadBadge";
+import {
+  CmsAdminId,
+  useCmsNotificationSummary,
+  useCmsNotificationUpdates,
+} from "@/hooks/useCmsNotifications";
 import { cmsApi, labels } from "@/lib/cms/client";
 
 const routeIcons: Record<string, LucideIcon> = {
@@ -46,18 +52,21 @@ const routeIcons: Record<string, LucideIcon> = {
   profile: UserRound,
 };
 
-export function CmsShell({
-  children,
-  name,
-}: {
+interface CmsShellProps {
   children: React.ReactNode;
   name: string;
-}) {
+  adminId: string;
+}
+
+export function CmsShell({ children, name, adminId }: CmsShellProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const summary = useCmsNotificationSummary(adminId);
+  useCmsNotificationUpdates(adminId, summary.data);
+  const counts: Partial<Record<string, number>> = summary.data?.counts ?? {};
   const sidebarContent = (
     <>
       <Link href="/cms" className="text-2xl font-semibold tracking-tight">
@@ -79,6 +88,9 @@ export function CmsShell({
             >
               <Icon aria-hidden="true" className="size-4 shrink-0" />
               {title}
+              <span className="ml-auto">
+                <CmsUnreadBadge count={counts[section]} />
+              </span>
             </Link>
           );
         })}
@@ -127,23 +139,42 @@ export function CmsShell({
           {sidebarContent}
         </aside>
         <div className="min-w-0">
-          <header className="sticky top-0 z-30 flex items-center gap-3 border-b bg-white/95 px-4 py-3 backdrop-blur-md lg:hidden">
+          <header className="sticky top-0 z-30 flex min-h-16 items-center gap-3 border-b bg-white/95 px-4 py-3 backdrop-blur-md lg:px-10">
             <DialogTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label="Open CMS menu">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="lg:hidden"
+                aria-label="Open CMS menu"
+              >
                 <Menu aria-hidden="true" className="size-5" />
               </Button>
             </DialogTrigger>
             <div className="min-w-0">
-              <Link href="/cms" className="font-semibold">
+              <Link href="/cms" className="font-semibold lg:hidden">
                 tas made<span className="text-[#a58ab9]">.</span>
               </Link>
-              <p className="truncate text-xs text-muted-foreground">
+              <p className="truncate text-xs text-muted-foreground lg:text-sm lg:font-medium">
                 {labels[currentSection] || "Store management"}
               </p>
             </div>
+            <Button asChild variant="outline" className="ml-auto rounded-full">
+              <Link
+                href="/cms/notifications"
+                aria-current={
+                  currentSection === "notifications" ? "page" : undefined
+                }
+              >
+                <Bell aria-hidden="true" />
+                Notifications
+                <CmsUnreadBadge count={counts.notifications} />
+              </Link>
+            </Button>
           </header>
           <main className="min-w-0 p-4 pb-[calc(7rem+env(safe-area-inset-bottom))] sm:p-8 sm:pb-[calc(7rem+env(safe-area-inset-bottom))] lg:p-10">
-            {children}
+            <CmsAdminId.Provider value={adminId}>
+              {children}
+            </CmsAdminId.Provider>
           </main>
         </div>
         <nav
@@ -160,7 +191,12 @@ export function CmsShell({
                 aria-current={active ? "page" : undefined}
                 className={`flex h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-3xl px-1 text-[10px] leading-tight font-medium transition-colors ${active ? "bg-[#6c4c85] text-white" : "text-[#554361] hover:bg-white/50"}`}
               >
-                <Icon aria-hidden="true" className="size-5" />
+                <span className="relative">
+                  <Icon aria-hidden="true" className="size-5" />
+                  <span className="absolute -top-2 left-4">
+                    <CmsUnreadBadge count={counts[section]} />
+                  </span>
+                </span>
                 {section === "dashboard" ? "Home" : labels[section]}
               </Link>
             );

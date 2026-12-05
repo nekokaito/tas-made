@@ -13,5 +13,13 @@ export default async function ManagementLayout({
       redirect("/cms/login");
     throw error;
   });
-  return <CmsShell name={session.admin.name}>{children}</CmsShell>;
+  return (
+    <CmsShell
+      key={session.admin.id}
+      adminId={session.admin.id}
+      name={session.admin.name}
+    >
+      {children}
+    </CmsShell>
+  );
 }

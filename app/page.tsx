@@ -1,5 +1,5 @@
 import WelcomeCrew from "@/components/home/welcome-crew";
-import StorefrontHero from "@/components/home/storefront-hero";
+import CrochetCounter from "@/components/home/CrochetCounter";
 import StorefrontStory from "@/components/home/storefront-story";
 import ReelStory from "@/components/home/reel-story";
 import ReviewsSection from "@/components/home/reviews-section";
@@ -25,8 +25,8 @@ export default function Home() {
         className={styles.storefrontSection}
         aria-label="The Tas Made story"
       >
-        <StorefrontHero />
         <StorefrontStory />
+        <CrochetCounter />
       </section>
     </main>
   );

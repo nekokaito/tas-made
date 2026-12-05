@@ -1,19 +1,24 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
+import Link from "next/link";
 import { gsap } from "gsap";
 import styles from "./sparkle-button.module.css";
 
-interface SparkleButtonProps {
+type SparkleButtonProps = {
   className: string;
   children: ReactNode;
-  disabled?: boolean;
-  onClick?: () => void;
-}
+  animateOnView?: boolean;
+} & (
+  | { href: string; disabled?: never; onClick?: never }
+  | { href?: never; disabled?: boolean; onClick?: () => void }
+);
 
 export default function SparkleButton({
   className,
   children,
+  animateOnView = false,
+  href,
   disabled,
   onClick,
 }: SparkleButtonProps) {
@@ -25,8 +30,13 @@ export default function SparkleButton({
 
     const media = gsap.matchMedia();
     media.add("(prefers-reduced-motion: no-preference)", () => {
-      gsap
-        .timeline({ delay: 0.35, repeat: 1, repeatDelay: 1.6 })
+      const timeline = gsap
+        .timeline({
+          delay: 0.35,
+          repeat: 1,
+          repeatDelay: 1.6,
+          paused: animateOnView,
+        })
         .fromTo(
           sparkle,
           { "--shine-position": "-100%" },
@@ -46,23 +56,48 @@ export default function SparkleButton({
           },
           0.12,
         );
+
+      if (!animateOnView) return;
+
+      const observer = new IntersectionObserver(([entry]) => {
+        if (!entry?.isIntersecting) return;
+        timeline.play();
+        observer.disconnect();
+      });
+      observer.observe(sparkle);
+      return () => observer.disconnect();
     });
     return () => media.revert();
-  }, []);
+  }, [animateOnView]);
 
-  return (
-    <button
-      type="button"
-      className={`${className} ${styles.button}`}
-      disabled={disabled}
-      onClick={onClick}
-    >
+  const buttonClassName = `${className} ${styles.button}`;
+  const content = (
+    <>
       <span ref={sparkleRef} className={styles.sparkle} aria-hidden="true">
         <span data-button-star />
         <span data-button-star />
         <span data-button-star />
       </span>
       {children}
+    </>
+  );
+
+  if (href !== undefined) {
+    return (
+      <Link href={href} className={buttonClassName}>
+        {content}
+      </Link>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      className={buttonClassName}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      {content}
     </button>
   );
 }

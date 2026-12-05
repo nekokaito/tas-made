@@ -33,8 +33,10 @@ function fetchSound(effect: SoundEffect) {
   return pending;
 }
 
-export function preloadSoundEffects() {
-  for (const effect of effects) {
+export function preloadSoundEffects(
+  selected: readonly SoundEffect[] = effects,
+) {
+  for (const effect of selected) {
     if (!buffers.has(effect)) {
       void fetchSound(effect).catch((error: unknown) =>
         console.warn(`Unable to preload the ${effect} sound`, error),

@@ -52,11 +52,16 @@ import OrderCustomer from "@/components/cms/OrderCustomer";
 import OrderCards from "@/components/cms/OrderCards";
 import DownloadReceiptButton from "@/components/orders/DownloadReceiptButton";
 import OrderStatus from "@/components/cms/OrderStatus";
+import CmsMetricCards from "@/components/cms/CmsMetricCards";
+import { useMarkCmsNotificationRead } from "@/hooks/useCmsNotifications";
+import {
+  notificationQueues,
+  type NotificationQueue,
+} from "@/lib/cms/notifications";
 import {
   ApiError,
   cmsApi,
   requestProductCode,
-  currency,
   display,
   label,
   labels,
@@ -112,7 +117,6 @@ const columns: Record<string, string[]> = {
     "account_type",
     "is_active",
   ],
-  notifications: ["title", "message", "is_read", "created_at"],
 };
 const filters: Record<string, string[]> = {
   products: ["active", "archived", "bestseller", "in_stock", "out_of_stock"],
@@ -377,19 +381,6 @@ function Dashboard({ analytics = false }: { analytics?: boolean }) {
         `dashboard?${new URLSearchParams({ ...(from && { from }), ...(to && { to }) })}`,
       ),
   });
-  const names: Record<string, string> = {
-    customers: "Registered customers",
-    active_products: "Active products",
-    pending_orders: "Pending orders",
-    completed_orders: "Delivered orders",
-    not_completed_orders: "Cancelled orders",
-    pending_requests: "Pending custom requests",
-    pending_payments: "Payments awaiting verification",
-    paid_unsuccessful_orders: "Paid cancelled orders · manual resolution",
-    page_views: "Page views · selected dates",
-    sessions: "Approximate unique sessions · selected dates",
-    verified_gross_receipts: "Verified gross receipts (BDT) · selected dates",
-  };
   return (
     <div className="mt-6 space-y-5">
       <div className="flex flex-wrap gap-3 rounded-xl border bg-white p-4">
@@ -427,26 +418,7 @@ function Dashboard({ analytics = false }: { analytics?: boolean }) {
         <Failure error={query.error} retry={() => void query.refetch()} />
       )}
       {query.data && (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {Object.entries(query.data.metrics)
-            .filter(
-              ([key]) =>
-                !analytics ||
-                ["page_views", "sessions", "verified_gross_receipts"].includes(
-                  key,
-                ),
-            )
-            .map(([key, value]) => (
-              <div key={key} className="rounded-xl border bg-white p-5">
-                <p className="text-sm text-muted-foreground">{names[key]}</p>
-                <p className="mt-3 text-2xl font-semibold">
-                  {key === "verified_gross_receipts"
-                    ? currency.format(value)
-                    : value.toLocaleString()}
-                </p>
-              </div>
-            ))}
-        </div>
+        <CmsMetricCards metrics={query.data.metrics} analytics={analytics} />
       )}
       <p className="text-xs leading-5 text-muted-foreground">
         Sessions are distinct session IDs, not exact unique people. Verified
@@ -460,9 +432,14 @@ function Dashboard({ analytics = false }: { analytics?: boolean }) {
 interface CmsModuleProps {
   section: string;
   orderSearch?: string;
+  recordId?: string;
 }
 
-export function CmsModule({ section, orderSearch = "" }: CmsModuleProps) {
+export function CmsModule({
+  section,
+  orderSearch = "",
+  recordId,
+}: CmsModuleProps) {
   const router = useRouter();
   const cache = useQueryClient();
   const [search, setSearch] = useState(orderSearch);
@@ -478,7 +455,7 @@ export function CmsModule({ section, orderSearch = "" }: CmsModuleProps) {
   const [selected, setSelected] = useState<{
     row: CmsRow | null;
     mode: "view" | "edit";
-  } | null>(null);
+  } | null>(recordId ? { row: { id: recordId }, mode: "view" } : null);
   const [deleting, setDeleting] = useState<CmsRow | null>(null);
   const [notice, setNotice] = useState("");
   const [productDraft, setProductDraft] = useState<ProductDraft | null>(null);
@@ -529,6 +506,18 @@ export function CmsModule({ section, orderSearch = "" }: CmsModuleProps) {
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
+  const { mutate: markRead, error: markReadError } =
+    useMarkCmsNotificationRead();
+  const viewedRecord = detail.isSuccess ? detail.data.record.id : undefined;
+  useEffect(() => {
+    if (viewedRecord && Object.hasOwn(notificationQueues, section)) {
+      markRead({
+        by: "record",
+        queue: section as NotificationQueue,
+        id: viewedRecord,
+      });
+    }
+  }, [markRead, section, viewedRecord]);
   const mutation = useMutation({
     mutationFn: async ({
       data,
@@ -599,7 +588,11 @@ export function CmsModule({ section, orderSearch = "" }: CmsModuleProps) {
       row.status === "pending");
   const row =
     detail.data && section === "payments"
-      ? { ...detail.data.record, sender_profile: selected?.row?.sender_profile }
+      ? {
+          ...detail.data.record,
+          sender_profile:
+            selected?.row?.sender_profile ?? detail.data.related?.customer,
+        }
       : (detail.data?.record ?? null);
   const open = (record: CmsRow | null, mode: "view" | "edit") => {
     mutation.reset();
@@ -1218,6 +1211,11 @@ export function CmsModule({ section, orderSearch = "" }: CmsModuleProps) {
                 retry={() => void detail.refetch()}
               />
             </div>
+          )}
+          {selected?.row && markReadError && (
+            <p role="alert" className="text-sm text-red-700">
+              Could not mark this notification as read. {markReadError.message}
+            </p>
           )}
           {selected?.mode === "view" && row && (
             <Details

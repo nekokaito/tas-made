@@ -39,6 +39,11 @@
   display: block;
   color: #843a60;
 }
+@media (min-width: 901px) {
+  .storefrontStory {
+    order: 1;
+  }
+}
 @media (max-width: 900px) {
   .storefrontSection {
     grid-template-columns: 1fr;

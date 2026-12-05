@@ -13,6 +13,20 @@ const supabaseUrl = "http://127.0.0.1:54329";
 const adminId = "00000000-0000-4000-8000-000000000001";
 const customerId = "00000000-0000-4000-8000-000000000002";
 const orderId = "00000000-0000-4000-8000-000000000004";
+const cmsNoticeId = "00000000-0000-4000-8000-000000000009";
+const complaintId = "00000000-0000-4000-8000-000000000010";
+const adminNotices = [
+  {
+    id: cmsNoticeId,
+    admin_id: adminId,
+    kind: "order",
+    record_id: orderId,
+    title: "New order",
+    message: "Order Recipient placed order TAS-LOCAL-ORDER.",
+    is_read: false,
+    created_at: "2026-12-05T09:00:00+00:00",
+  },
+];
 let orderStatus = "pending";
 let orderPaymentVerified = false;
 let receiptItemCount = 2;
@@ -264,6 +278,65 @@ const stub = createServer(async (req, res) => {
     orderStatus = body.p_status;
     return json(null);
   }
+  if (
+    url.pathname === "/rest/v1/rpc/customer_submit_complaint" &&
+    id === customerId
+  ) {
+    let raw = "";
+    for await (const chunk of req) raw += chunk;
+    const input = JSON.parse(raw);
+    if (!adminNotices.some((notice) => notice.id === input.p_id)) {
+      adminNotices.unshift({
+        id: input.p_id,
+        admin_id: adminId,
+        kind: "complaint",
+        record_id: input.p_id,
+        title: "Complaint from Paying Customer",
+        message: input.p_message,
+        is_read: false,
+        created_at: "2026-12-05T09:10:00+00:00",
+      });
+    }
+    return json(input.p_id);
+  }
+  if (
+    url.pathname === "/rest/v1/rpc/cms_notification_summary" &&
+    id === adminId
+  ) {
+    const { id: noticeId, created_at, is_read } = adminNotices[0];
+    return json({
+      newest: { id: noticeId, created_at, is_read },
+      counts: {
+        notifications: adminNotices.filter((notice) => !notice.is_read).length,
+        orders: adminNotices.filter(
+          (notice) => !notice.is_read && notice.kind === "order",
+        ).length,
+        "custom-orders": 0,
+        payments: 0,
+      },
+    });
+  }
+  if (url.pathname === "/rest/v1/cms_notifications" && id === adminId) {
+    if (url.searchParams.get("admin_id") !== `eq.${adminId}`)
+      return json({ code: "42501" }, 403);
+    if (req.method === "PATCH") {
+      let raw = "";
+      for await (const chunk of req) raw += chunk;
+      assert.deepEqual(JSON.parse(raw), { is_read: true });
+      assert.equal(url.searchParams.get("is_read"), "eq.false");
+      const target = adminNotices.find(
+        (notice) => `eq.${notice.id}` === url.searchParams.get("id"),
+      );
+      if (target) target.is_read = true;
+      res.writeHead(204).end();
+      return;
+    }
+    res.setHeader(
+      "Content-Range",
+      `0-${adminNotices.length - 1}/${adminNotices.length}`,
+    );
+    return json(adminNotices);
+  }
   if (url.pathname === "/rest/v1/notifications" && id === customerId) {
     if (
       url.searchParams.get("user_id") !== `eq.${customerId}` ||
@@ -442,6 +515,7 @@ try {
     "custom-orders",
     "dashboard",
     "profile",
+    "notifications",
     "reference/00000000-0000-4000-8000-000000000001",
   ]) {
     const result = await request(`/api/cms/${path}`);
@@ -486,6 +560,30 @@ try {
     email: "customer@example.invalid",
     password: "local-integration-test",
   });
+  assert.equal(
+    (await request("/api/cms/notifications?view=summary")).status,
+    401,
+  );
+  const complaint = await request("/complaint");
+  assert.match(await complaint.text(), /What happened\?/);
+  const body = {
+    id: complaintId,
+    customerId,
+    message: "My parcel was damaged.",
+  };
+  assert.equal(
+    (
+      await request("/api/auth/complaints", "POST", {
+        ...body,
+        message: "short",
+      })
+    ).status,
+    400,
+  );
+  assert.equal(
+    (await request("/api/auth/complaints", "POST", body)).status,
+    200,
+  );
   assert.equal(result.status, 200);
   const customerCookie = cookie;
   assert.equal((await request("/api/auth/session")).status, 200);
@@ -576,6 +674,34 @@ try {
   assert.equal(result.status, 200);
   assert.equal(result.headers.get("cache-control"), "private, no-store");
   assert.deepEqual((await result.json()).rows, []);
+  const inbox = await (await request("/api/cms/notifications")).json();
+  assert.deepEqual(
+    inbox.rows.map((notice) => notice.kind),
+    ["complaint", "order"],
+  );
+  assert.equal(inbox.rows[0].message, body.message);
+  const mark = { by: "id", adminId, id: cmsNoticeId };
+  assert.equal(
+    (
+      await request("/api/cms/notifications", "PATCH", mark, {
+        Origin: "https://example.invalid",
+      })
+    ).status,
+    403,
+  );
+  assert.equal(
+    (await request("/api/cms/notifications", "PATCH", mark)).status,
+    200,
+  );
+  const notificationSummary = await (
+    await request("/api/cms/notifications?view=summary")
+  ).json();
+  assert.deepEqual(notificationSummary.counts, {
+    notifications: 1,
+    orders: 0,
+    "custom-orders": 0,
+    payments: 0,
+  });
   result = await request("/api/cms/payments?status=pending");
   assert.equal(result.status, 200);
   const paymentList = await result.json();
