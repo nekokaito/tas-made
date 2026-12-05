@@ -3,9 +3,12 @@
 import { useState } from "react";
 import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { cmsApi } from "@/lib/cms/client";
+import { ApiError, cmsApi } from "@/lib/cms/client";
 import { AuthRequestError, authRequest } from "@/lib/auth/client";
-import { readOrderReceipt } from "@/lib/cms/order-receipt";
+import {
+  readOrderReceipt,
+  receiptVerificationMessage,
+} from "@/lib/cms/order-receipt";
 
 interface DownloadReceiptButtonProps {
   orderId: string;
@@ -26,7 +29,7 @@ export default function DownloadReceiptButton({
       const id = encodeURIComponent(orderId);
       const [detail, { renderOrderReceipt }] = await Promise.all([
         scope === "cms"
-          ? cmsApi<unknown>(`orders/${id}`)
+          ? cmsApi<unknown>(`orders/${id}/receipt`)
           : authRequest<unknown>(`orders/${id}/receipt`),
         import("@/lib/cms/render-order-receipt"),
       ]);
@@ -41,10 +44,16 @@ export default function DownloadReceiptButton({
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 30_000);
     } catch (error) {
+      const status =
+        error instanceof AuthRequestError || error instanceof ApiError
+          ? error.status
+          : null;
       setError(
-        error instanceof AuthRequestError && error.status === 503
-          ? "Receipt downloads are temporarily unavailable."
-          : "The receipt could not be downloaded. Please try again.",
+        status === 409
+          ? receiptVerificationMessage
+          : status === 503
+            ? "Receipt downloads are temporarily unavailable."
+            : "The receipt could not be downloaded. Please try again.",
       );
     } finally {
       setDownloading(false);

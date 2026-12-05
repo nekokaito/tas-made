@@ -12,9 +12,14 @@ const origin = "http://127.0.0.1:3011";
 const supabaseUrl = "http://127.0.0.1:54329";
 const adminId = "00000000-0000-4000-8000-000000000001";
 const customerId = "00000000-0000-4000-8000-000000000002";
+const paymentId = "00000000-0000-4000-8000-000000000003";
 const orderId = "00000000-0000-4000-8000-000000000004";
 const cmsNoticeId = "00000000-0000-4000-8000-000000000009";
 const complaintId = "00000000-0000-4000-8000-000000000010";
+const guestComplaint = {
+  id: "00000000-0000-4000-8000-000000000011",
+  message: "The item arrived without a gift note.",
+};
 const adminNotices = [
   {
     id: cmsNoticeId,
@@ -28,6 +33,7 @@ const adminNotices = [
   },
 ];
 let orderStatus = "pending";
+let deliveryRates = { inside: 80, outside: 130, version: 1 };
 let orderPaymentVerified = false;
 let receiptItemCount = 2;
 let receiptPaymentHistory = true;
@@ -66,7 +72,7 @@ function receiptFixture() {
       payments: receiptPaymentHistory
         ? [
             {
-              id: "00000000-0000-4000-8000-000000000003",
+              id: paymentId,
               provider: "bkash",
               amount: 680,
               status: orderPaymentVerified ? "verified" : "pending",
@@ -188,6 +194,21 @@ const stub = createServer(async (req, res) => {
         : [],
     );
   }
+  if (url.pathname === "/rest/v1/delivery_rates" && id)
+    return json(deliveryRates);
+  if (url.pathname === "/rest/v1/rpc/cms_save_delivery_rates" && id === adminId) {
+    let raw = "";
+    for await (const chunk of req) raw += chunk;
+    const { p_inside, p_outside, p_expected_version } = JSON.parse(raw);
+    if (p_expected_version !== deliveryRates.version)
+      return json({ code: "40001", message: "Delivery charges changed." }, 409);
+    deliveryRates = {
+      inside: p_inside,
+      outside: p_outside,
+      version: deliveryRates.version + 1,
+    };
+    return json(deliveryRates);
+  }
   if (url.pathname === "/rest/v1/rpc/cms_dashboard" && id === adminId)
     return json({
       customers: 0,
@@ -207,6 +228,9 @@ const stub = createServer(async (req, res) => {
     return json([]);
   }
   if (url.pathname === "/rest/v1/payments" && id === adminId) {
+    const payment = receiptFixture().related.payments[0];
+    if (url.searchParams.get("id") === `eq.${payment?.id}`)
+      return json([{ ...payment, order_id: orderId }]);
     if (url.searchParams.get("order_id") === `eq.${orderId}`)
       return json(receiptFixture().related.payments);
     assert.match(
@@ -216,13 +240,14 @@ const stub = createServer(async (req, res) => {
     res.setHeader("Content-Range", "0-0/1");
     return json([
       {
-        id: "00000000-0000-4000-8000-000000000003",
+        id: paymentId,
         order_id: "00000000-0000-4000-8000-000000000004",
         provider: "bkash",
         amount: 680,
         status: "pending",
         receiver_number: "01700000000",
         sender_number: "01800000000",
+        transaction_id: "TASBKASH01",
         order: {
           order_number: "TAS-LOCAL-ORDER",
           customer: {
@@ -239,20 +264,73 @@ const stub = createServer(async (req, res) => {
     url.searchParams.get("user_id") === `eq.${customerId}`
   )
     return json([receiptFixture().record]);
-  if (url.pathname === "/rest/v1/orders" && id === adminId) {
+  if (
+    ["/rest/v1/orders", "/rest/v1/rpc/cms_filter_orders"].includes(
+      url.pathname,
+    ) &&
+    id === adminId
+  ) {
     if (
       url.searchParams.get("order_number") !== "eq.TAS-LOCAL-ORDER" &&
-      url.searchParams.get("id") !== `eq.${orderId}`
+      url.searchParams.get("id") !== `eq.${orderId}` &&
+      url.searchParams.get("id") !== `in.(${orderId})`
     )
       return json(
         { code: "PGRST100", message: "Expected exact order search" },
         400,
       );
     res.setHeader("Content-Range", "0-0/1");
-    return json([receiptFixture().record]);
+    const { record, related } = receiptFixture();
+    if (req.headers.accept === "application/vnd.pgrst.object+json")
+      return json(record);
+    if (url.searchParams.get("id") === `in.(${orderId})`) {
+      assert.match(
+        url.searchParams.get("select"),
+        /verified_payment:payments!payments_order_id_fkey/,
+      );
+      assert.match(
+        url.searchParams.get("select"),
+        /latest_payment:payments!payments_order_id_fkey/,
+      );
+      assert.equal(
+        url.searchParams.get("verified_payment.status"),
+        "eq.verified",
+      );
+      assert.equal(url.searchParams.get("latest_payment.limit"), "1");
+      assert.match(
+        url.searchParams.get("latest_payment.order"),
+        /^created_at\.desc/,
+      );
+      const [payment] = related.payments;
+      const summary = payment && {
+        id: payment.id,
+        status: payment.status,
+        transaction_id: payment.transaction_id,
+      };
+      return json([
+        {
+          id: orderId,
+          verified_payment: summary?.status === "verified" ? [summary] : [],
+          latest_payment: !summary
+            ? []
+            : orderPaymentVerified
+              ? [
+                  {
+                    id: "00000000-0000-4000-8000-000000000005",
+                    status: "rejected",
+                    transaction_id: "OLD-ATTEMPT",
+                  },
+                ]
+              : [summary],
+        },
+      ]);
+    }
+    return json([record]);
   }
   if (url.pathname === "/rest/v1/order_items" && id === adminId)
     return json(receiptFixture().related.items);
+  if (url.pathname === "/rest/v1/rpc/customer_receiptable_orders" && id === customerId)
+    return json(orderPaymentVerified && receiptPaymentHistory ? [{ order_id: orderId }] : []);
   if (
     url.pathname === "/rest/v1/rpc/customer_order_receipt" &&
     id === customerId
@@ -280,7 +358,7 @@ const stub = createServer(async (req, res) => {
   }
   if (
     url.pathname === "/rest/v1/rpc/customer_submit_complaint" &&
-    id === customerId
+    (!id || id === customerId)
   ) {
     let raw = "";
     for await (const chunk of req) raw += chunk;
@@ -291,13 +369,43 @@ const stub = createServer(async (req, res) => {
         admin_id: adminId,
         kind: "complaint",
         record_id: input.p_id,
-        title: "Complaint from Paying Customer",
+        title:
+          id === customerId
+            ? "Complaint from Paying Customer"
+            : "Complaint from Anonymous",
         message: input.p_message,
         is_read: false,
         created_at: "2026-12-05T09:10:00+00:00",
       });
     }
     return json(input.p_id);
+  }
+  if (url.pathname === "/rest/v1/customer_complaints" && id === adminId) {
+    assert.equal(
+      url.searchParams.get("select"),
+      "id,message,created_at,customer:users!customer_complaints_user_id_fkey(name,image_url)",
+    );
+    const record = url.searchParams.get("id");
+    const complaints = adminNotices
+      .filter(
+        (notice) =>
+          notice.kind === "complaint" &&
+          (!record || record === `eq.${notice.record_id}`),
+      )
+      .map(({ record_id, message, created_at }) => ({
+        id: record_id,
+        message,
+        created_at,
+        customer:
+          record_id === guestComplaint.id
+            ? null
+            : { name: "Paying Customer", image_url: "/pookie.png" },
+      }));
+    res.setHeader(
+      "Content-Range",
+      `0-${complaints.length - 1}/${complaints.length}`,
+    );
+    return json(complaints);
   }
   if (
     url.pathname === "/rest/v1/rpc/cms_notification_summary" &&
@@ -491,6 +599,8 @@ try {
     "payment-methods",
     "analytics",
     "notifications",
+    "complaints",
+    "additional",
     "profile",
   ]) {
     const result = await request(`/cms/${section}`);
@@ -556,6 +666,21 @@ try {
     ).status,
     403,
   );
+  const publicComplaintPage = await request("/complaint");
+  assert.equal(publicComplaintPage.status, 200);
+  assert.match(await publicComplaintPage.text(), /What happened\?/);
+  assert.equal(
+    (
+      await request("/api/auth/complaints", "POST", guestComplaint, {
+        Origin: "https://example.invalid",
+      })
+    ).status,
+    403,
+  );
+  assert.equal(
+    (await request("/api/auth/complaints", "POST", guestComplaint)).status,
+    200,
+  );
   let result = await request("/api/auth/session", "POST", {
     email: "customer@example.invalid",
     password: "local-integration-test",
@@ -568,7 +693,6 @@ try {
   assert.match(await complaint.text(), /What happened\?/);
   const body = {
     id: complaintId,
-    customerId,
     message: "My parcel was damaged.",
   };
   assert.equal(
@@ -588,9 +712,10 @@ try {
   const customerCookie = cookie;
   assert.equal((await request("/api/auth/session")).status, 200);
   const receipt = await request(`/api/auth/orders/${orderId}/receipt`);
-  assert.equal(receipt.status, 200);
+  assert.equal(receipt.status, 409);
   assert.equal(receipt.headers.get("cache-control"), "private, no-store");
-  assert.equal((await receipt.json()).record.order_number, "TAS-LOCAL-ORDER");
+  assert.match((await receipt.json()).error, /after payment verification/);
+  assert.doesNotMatch(await (await request("/orders")).text(), /Download receipt/);
   customerReceiptInstalled = false;
   const unavailableReceipt = await request(
     `/api/auth/orders/${orderId}/receipt`,
@@ -641,6 +766,7 @@ try {
   assert.equal(unavailable.status, 200);
   assert.deepEqual((await unavailable.json()).orders, []);
   assert.equal((await request("/api/cms/session")).status, 401);
+  assert.equal((await request("/api/cms/additional")).status, 401);
   result = await request("/api/cms/session", "POST", {
     email: "admin@example.invalid",
     password: "local-integration-test",
@@ -653,6 +779,29 @@ try {
   );
   assert.equal((await request("/api/auth/session")).status, 200);
   assert.equal((await request("/api/cms/session")).status, 200);
+  result = await request("/api/cms/additional");
+  assert.equal(result.status, 200);
+  assert.deepEqual(await result.json(), { inside: 80, outside: 130, version: 1 });
+  const newRates = { inside: 92.75, outside: 150, version: 1 };
+  assert.equal(
+    (await request("/api/cms/additional", "PATCH", { ...newRates, inside: -1 })).status,
+    400,
+  );
+  assert.equal(
+    (await request("/api/cms/additional", "PATCH", newRates, { Origin: "https://example.invalid" })).status,
+    403,
+  );
+  result = await request("/api/cms/additional", "PATCH", newRates);
+  assert.equal(result.status, 200);
+  assert.deepEqual(await result.json(), { ...newRates, version: 2 });
+  assert.equal(
+    (await request("/api/cms/additional", "PATCH", newRates)).status,
+    409,
+  );
+  assert.deepEqual(await (await request("/api/cms/additional")).json(), {
+    ...newRates,
+    version: 2,
+  });
   for (const [section, title, icon] of [
     ["dashboard", "Dashboard", "layout-dashboard"],
     ["products", "Products", "package"],
@@ -665,6 +814,8 @@ try {
     ["payment-methods", "Receiving accounts", "wallet"],
     ["analytics", "Analytics", "chart-no-axes-combined"],
     ["notifications", "Notifications", "bell"],
+    ["complaints", "Complaints", "message-square-warning"],
+    ["additional", "Additional", "truck"],
     ["profile", "My profile", "user-round"],
   ]) {
     const page = await request(`/cms/${section}`);
@@ -716,9 +867,25 @@ try {
   const inbox = await (await request("/api/cms/notifications")).json();
   assert.deepEqual(
     inbox.rows.map((notice) => notice.kind),
-    ["complaint", "order"],
+    ["complaint", "complaint", "order"],
   );
   assert.equal(inbox.rows[0].message, body.message);
+  assert.equal(inbox.rows[1].message, guestComplaint.message);
+  assert.equal(inbox.rows[0].title, "Complaint from Paying Customer");
+  assert.equal(inbox.rows[1].title, "Complaint from Anonymous");
+  const complaints = await (await request("/cms/complaints")).text();
+  assert.match(complaints, /Anonymous/);
+  assert.match(complaints, /<h2[^>]*>Paying Customer<\/h2>/);
+  assert.match(complaints, /<img\b[^>]*src="\/pookie\.png"/);
+  assert.ok(complaints.includes(body.message));
+  assert.ok(complaints.includes(guestComplaint.message));
+  const detail = await (
+    await request(`/cms/complaints?record=${guestComplaint.id}`)
+  ).text();
+  assert.ok(detail.includes(guestComplaint.message));
+  assert.ok(!detail.includes(body.message));
+  assert.match(detail, /<h2[^>]*>Anonymous<\/h2>/);
+  assert.doesNotMatch(detail, /Paying Customer|src="\/pookie\.png"/);
   const mark = { by: "id", adminId, id: cmsNoticeId };
   assert.equal(
     (
@@ -736,7 +903,7 @@ try {
     await request("/api/cms/notifications?view=summary")
   ).json();
   assert.deepEqual(notificationSummary.counts, {
-    notifications: 1,
+    notifications: 2,
     orders: 0,
     "custom-orders": 0,
     payments: 0,
@@ -767,6 +934,24 @@ try {
   assert.deepEqual(visibleOrders[0].customer_profile, {
     image_url: "/pookie.png",
   });
+  const payment = visibleOrders[0].payment;
+  assert.deepEqual(payment, {
+    id: paymentList.rows[0].id,
+    status: "pending",
+    transaction_id: paymentList.rows[0].transaction_id,
+  });
+  result = await request(`/api/cms/payments/${payment.id}`);
+  assert.equal(result.status, 200);
+  const paymentDetail = await result.json();
+  assert.equal(
+    paymentDetail.related.order.order_number,
+    visibleOrders[0].order_number,
+  );
+  assert.equal(paymentDetail.record.transaction_id, payment.transaction_id);
+  receiptPaymentHistory = false;
+  result = await request("/api/cms/orders?orderNumber=TAS-LOCAL-ORDER");
+  assert.equal((await result.json()).rows[0].payment, null);
+  receiptPaymentHistory = true;
   result = await request(`/api/cms/orders/${orderId}`);
   assert.equal(result.status, 200);
   const orderDetail = await result.json();
@@ -776,6 +961,8 @@ try {
   );
   assert.equal(orderDetail.related.items.length, 2);
   assert.equal(orderDetail.related.payments[0].transaction_id, "TASBKASH01");
+  const cmsReceiptPath = `/api/cms/orders/${orderId}/receipt`;
+  assert.equal((await request(cmsReceiptPath)).status, 409);
   result = await request(`/api/cms/orders/${orderId}`, "PATCH", {
     status: "completed",
     reason: "",
@@ -795,6 +982,21 @@ try {
   assert.equal(orderStatus, "not_completed");
   orderStatus = "pending";
   orderPaymentVerified = true;
+  const customerReceipt = await request(`/api/auth/orders/${orderId}/receipt`);
+  assert.equal(customerReceipt.status, 200);
+  assert.equal((await customerReceipt.json()).record.order_number, "TAS-LOCAL-ORDER");
+  assert.match(await (await request("/orders")).text(), /Download receipt/);
+  const cmsReceipt = await request(cmsReceiptPath);
+  assert.equal(cmsReceipt.status, 200);
+  assert.equal((await cmsReceipt.json()).related.payments[0].status, "verified");
+  result = await request(
+    "/api/cms/orders?orderNumber=TAS-LOCAL-ORDER&paymentStatus=verified",
+  );
+  assert.equal(result.status, 200);
+  assert.deepEqual((await result.json()).rows[0].payment, {
+    ...payment,
+    status: "verified",
+  });
   result = await request(`/api/cms/orders/${orderId}`, "PATCH", {
     status: "completed",
     reason: "",
@@ -844,7 +1046,7 @@ try {
     "Customer logout preserves CMS login",
   );
   console.log(
-    "CMS HTTP integration passed: guest/customer denial, CSRF, login/logout, 12 admin pages, no-store responses, validation. Local stub only.",
+    "CMS HTTP integration passed: access control, CSRF, login/logout, admin pages, anonymous complaints, no-store responses, validation. Local stub only.",
   );
 } catch (error) {
   console.error(output);

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { z } from "zod";
 import Checkout from "@/components/checkout/Checkout";
@@ -12,17 +12,21 @@ import { Button } from "@/components/ui/button";
 import { useCartStore } from "@/lib/cart-store";
 import { CheckoutRequestError, requestCheckout } from "@/lib/checkout-client";
 import { checkoutId, type checkoutStart } from "@/lib/checkout-payment";
+import type { DeliveryRates } from "@/lib/delivery-rates";
 import styles from "./checkout.module.css";
 
 interface CheckoutFlowProps {
   customerId: string;
   contact: { name: string; phone: string; email: string };
+  deliveryRates: DeliveryRates | null;
 }
 
 export default function CheckoutFlow({
   customerId,
   contact,
+  deliveryRates,
 }: CheckoutFlowProps) {
+  const router = useRouter();
   const queryClient = useQueryClient();
   const params = useSearchParams();
   const attempt = params.get("attempt");
@@ -43,6 +47,10 @@ export default function CheckoutFlow({
       );
       create.reset();
     },
+    onError: (error) => {
+      if (error instanceof CheckoutRequestError && error.status === 409)
+        router.refresh();
+    },
   });
   const existing = useQuery({
     queryKey: key,
@@ -56,6 +64,7 @@ export default function CheckoutFlow({
     if (
       !attempt ||
       !order ||
+      order.status === "draft" ||
       order.id !== attempt ||
       appliedAttempt.current === order.id
     )
@@ -70,7 +79,10 @@ export default function CheckoutFlow({
       <CheckoutPayment
         key={order.id}
         order={order}
-        onPayment={(updated) => queryClient.setQueryData(key, updated)}
+        onPayment={async (updated) => {
+          await queryClient.cancelQueries({ queryKey: key, exact: true });
+          queryClient.setQueryData(key, updated);
+        }}
       />
     );
 
@@ -114,9 +126,20 @@ export default function CheckoutFlow({
       </section>
     );
 
+  if (!deliveryRates)
+    return (
+      <section className={styles.empty}>
+        <p role="alert">Delivery charges are temporarily unavailable.</p>
+        <Button variant="outline" onClick={() => router.refresh()}>
+          Try again
+        </Button>
+      </section>
+    );
+
   return (
     <Checkout
       contact={contact}
+      deliveryRates={deliveryRates}
       startingPayment={create.isPending}
       paymentError={create.error?.message}
       paymentLogin={

@@ -18,7 +18,7 @@ import styles from "./checkout.module.css";
 
 interface CheckoutPaymentProps {
   order: CheckoutOrder;
-  onPayment: (order: CheckoutOrder) => void;
+  onPayment: (order: CheckoutOrder) => void | Promise<void>;
 }
 
 const accountLabels = {
@@ -42,15 +42,17 @@ export default function CheckoutPayment({
     gcTime: 0,
     mutationFn: (data: NonNullable<typeof submission.current>) =>
       requestCheckout(`/${order.id}`, data),
-    onSuccess: (updated) => {
+    onSuccess: async (updated) => {
       submission.current = null;
-      onPayment(updated);
+      await onPayment(updated);
       send.reset();
     },
   });
+  const isDraft = order.status === "draft";
   const closed = order.status === "not_completed";
   const canSubmit =
-    order.status === "pending" && (!payment || payment.status === "rejected");
+    isDraft ||
+    (order.status === "pending" && (!payment || payment.status === "rejected"));
 
   useEffect(() => {
     heading.current?.focus();
@@ -89,9 +91,11 @@ export default function CheckoutPayment({
           <h2 id="how-to-pay" ref={heading} tabIndex={-1}>
             <CreditCard aria-hidden="true" /> How to pay
           </h2>
-          <p className={styles.reference}>
-            Order reference <strong>{order.reference}</strong>
-          </p>
+          {order.reference && (
+            <p className={styles.reference}>
+              Order reference <strong>{order.reference}</strong>
+            </p>
+          )}
           {closed && (
             <p role="status">
               This order is closed. If you already paid, contact Tas Made with
@@ -103,8 +107,7 @@ export default function CheckoutPayment({
           )}
           {payment?.status === "pending" && (
             <p role="status">
-              Payment details submitted. Tas Made will verify your bKash
-              transfer.
+              Order placed. Tas Made will verify your bKash transfer.
             </p>
           )}
           {canSubmit && (
@@ -203,13 +206,15 @@ export default function CheckoutPayment({
                 >
                   {send.isPending
                     ? "Submitting payment…"
-                    : "Submit payment details"}
+                    : isDraft
+                      ? "Submit payment and place order"
+                      : "Submit payment details"}
                 </Button>
                 {send.error instanceof CheckoutRequestError &&
                   send.error.status === 401 && (
                     <Link
                       className={styles.login}
-                      href={`/login?next=checkout&order=${order.id}`}
+                      href={`/login?next=checkout&${isDraft ? "attempt" : "order"}=${order.id}`}
                     >
                       Log in again
                     </Link>
@@ -226,7 +231,8 @@ export default function CheckoutPayment({
       </section>
       <aside className={styles.summary} aria-labelledby="payment-summary">
         <h2 id="payment-summary">
-          <ShoppingBag aria-hidden="true" /> Order summary
+          <ShoppingBag aria-hidden="true" />
+          {isDraft ? "Checkout summary" : "Order summary"}
         </h2>
         <ul className={styles.items}>
           {order.items.map((item) => (

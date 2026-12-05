@@ -1,11 +1,10 @@
 import { z } from "zod";
 import { authEndpoint, AuthError, readJson, sameOrigin } from "@/lib/auth/http";
-import { requireCustomer } from "@/lib/auth/customer";
+import { createClient } from "@/lib/supabase/server";
 
 const complaintInput = z
   .object({
     id: z.string().uuid(),
-    customerId: z.string().uuid(),
     message: z
       .string()
       .trim()
@@ -18,10 +17,8 @@ export function POST(request: Request) {
   return authEndpoint(async () => {
     if (!sameOrigin(request))
       throw new AuthError(403, "Invalid request origin.");
-    const { supabase, customer } = await requireCustomer();
     const input = complaintInput.parse(await readJson(request));
-    if (input.customerId !== customer.id)
-      throw new AuthError(403, "Your account changed. Please reload.");
+    const supabase = await createClient();
     const { error } = await supabase.rpc("customer_submit_complaint", {
       p_id: input.id,
       p_message: input.message,

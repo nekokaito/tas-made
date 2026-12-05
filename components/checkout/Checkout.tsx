@@ -13,17 +13,22 @@ import {
   bangladeshDistricts,
   checkoutBill,
   deliveryDetails,
-  deliveryZones,
-  type DeliveryZone,
 } from "@/lib/checkout";
 import {
   formatCheckoutPrice as formatPrice,
   type checkoutStart,
 } from "@/lib/checkout-payment";
+import {
+  deliveryZoneNames,
+  deliveryZones,
+  type DeliveryRates,
+  type DeliveryZone,
+} from "@/lib/delivery-rates";
 import styles from "./checkout.module.css";
 
 interface CheckoutProps {
   contact: { name: string; phone: string; email: string };
+  deliveryRates: DeliveryRates;
   startingPayment: boolean;
   paymentError?: string;
   paymentLogin?: string;
@@ -41,6 +46,7 @@ const isServerBagHydrated = () => false;
 
 export default function Checkout({
   contact,
+  deliveryRates,
   startingPayment,
   paymentError,
   paymentLogin,
@@ -61,7 +67,7 @@ export default function Checkout({
   const [error, setError] = useState("");
   const reviewHeading = useRef<HTMLHeadingElement>(null);
   const nameInput = useRef<HTMLInputElement>(null);
-  const bill = checkoutBill(subtotal, zone);
+  const bill = checkoutBill(subtotal, review?.zone ?? zone, deliveryRates);
 
   useEffect(() => {
     if (review) reviewHeading.current?.focus();
@@ -158,27 +164,25 @@ export default function Checkout({
           <fieldset className={styles.zones}>
             <legend>Delivery zone</legend>
             <div className={styles.zoneOptions}>
-              {Object.entries(deliveryZones).map(
-                ([value, { label, charge }]) => (
-                  <label key={value}>
-                    <input
-                      type="radio"
-                      name="zone"
-                      value={value}
-                      checked={zone === value}
-                      onChange={() => {
-                        setZone(value === "outside" ? "outside" : "inside");
-                        if (value === "inside") setDistrict("");
-                      }}
-                      required
-                    />
-                    <span>
-                      {label}
-                      <small>{formatPrice(charge)}</small>
-                    </span>
-                  </label>
-                ),
-              )}
+              {deliveryZoneNames.map((value) => (
+                <label key={value}>
+                  <input
+                    type="radio"
+                    name="zone"
+                    value={value}
+                    checked={zone === value}
+                    onChange={() => {
+                      setZone(value);
+                      if (value === "inside") setDistrict("");
+                    }}
+                    required
+                  />
+                  <span>
+                    {deliveryZones[value]}
+                    <small>{formatPrice(deliveryRates[value])}</small>
+                  </span>
+                </label>
+              ))}
             </div>
           </fieldset>
           {zone === "outside" && (
@@ -222,7 +226,7 @@ export default function Checkout({
             <div>
               <p className={styles.address}>{review.address}</p>
               <p>
-                {[review.district, deliveryZones[review.zone].label]
+                {[review.district, deliveryZones[review.zone]]
                   .filter(Boolean)
                   .join(" · ")}
               </p>
@@ -304,13 +308,11 @@ export default function Checkout({
                     custom_order_id: product.customOrderId,
                     quantity,
                   })),
-                  Math.round(
-                    (subtotal + deliveryZones[review.zone].charge) * 100,
-                  ) / 100,
+                  bill.total,
                 )
               }
             >
-              {startingPayment ? "Preparing your order…" : "How to pay"}{" "}
+              {startingPayment ? "Loading bKash instructions…" : "How to pay"}{" "}
               <ArrowRight aria-hidden="true" />
             </Button>
           </>

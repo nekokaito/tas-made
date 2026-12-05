@@ -1,6 +1,6 @@
 "use client";
 
-import { Instagram, Facebook } from "lucide-react";
+import { Instagram, Facebook, Star } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
 import AddToBagSection from "@/components/products/add-bag-section";
@@ -49,12 +49,13 @@ export default function ProductDetail({
                   priority
                 />
                 {product.isBestSeller && (
-                  <div className="absolute top-4 right-4 md:top-6 md:right-6 bg-secondary border-2 border-primary rounded-full px-4 py-2 md:px-6 md:py-3">
-                    <span className="text-xs md:text-sm font-bold text-primary">
-                      BEST
-                      <br />
-                      SELLER
-                    </span>
+                  <div className={styles.bestseller}>
+                    <div className={styles.bestsellerSeal}>
+                      <div className={styles.bestsellerFace}>
+                        <Star aria-hidden="true" />
+                        <span>Best seller</span>
+                      </div>
+                    </div>
                   </div>
                 )}
               </div>
@@ -89,10 +90,13 @@ export default function ProductDetail({
                     </div>
 
                     {/* Price */}
-                    <div className="min-w-0 max-w-full">
+                    <div className="ml-auto flex min-w-0 max-w-full flex-col items-end gap-4">
                       <p className="text-4xl lg:text-5xl loubag-font font-bold text-foreground wrap-break-word">
                         ৳{product.price}
                       </p>
+                      {product.stock === 0 && (
+                        <p className={styles.stockNote}>Out of stock</p>
+                      )}
                     </div>
                   </div>
                   {/* Description */}

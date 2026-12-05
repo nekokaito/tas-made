@@ -122,10 +122,7 @@ export default function CustomRequestForm({
               className={styles.fileInput}
             />
           </div>
-          <p className={styles.notice}>
-            Your request will be sent to our team for review. We will send a
-            price proposal or a review note to your account.
-          </p>
+
           <button
             className={styles.primaryButton}
             type="submit"

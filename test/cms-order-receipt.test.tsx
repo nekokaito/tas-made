@@ -58,8 +58,8 @@ test("the receipt keeps the saved customer details, billed items, totals and bKa
     transactionId: "VERIFIED123",
   });
   assert.equal(read([pending, nagad]).transactionId, "NAGAD123");
-  assert.equal(read([rejected]).transactionId, null);
-  assert.equal(read([]).transactionId, null);
+  for (const payments of [[rejected], [pending], []])
+    assert.throws(() => read(payments), /available after payment verification/);
   assert.equal(read([nagad]).paymentMethod, "Nagad");
   const discounted = readOrderReceipt({
     record: {
@@ -73,7 +73,7 @@ test("the receipt keeps the saved customer details, billed items, totals and bKa
         { ...item, product: { image_url: "/bear.png" } },
         { ...item, custom_order_id: "custom" },
       ],
-      payments: [],
+      payments: [confirmed],
     },
   });
   assert.equal(discounted.order.discount_amount, 20);
@@ -86,7 +86,7 @@ test("the receipt keeps the saved customer details, billed items, totals and bKa
   assert.equal(
     readOrderReceipt({
       record: { ...order, customer_email: null },
-      related: { items: [item], payments: [] },
+      related: { items: [item], payments: [confirmed] },
     }).order.customer_email,
     null,
   );

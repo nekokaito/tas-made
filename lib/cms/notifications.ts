@@ -26,6 +26,7 @@ const notificationSections: Partial<Record<string, string>> = {
   custom_request: "custom-orders",
   quote_response: "custom-orders",
   customer: "users",
+  complaint: "complaints",
 };
 
 export function cmsNotificationSection(kind: string) {

@@ -93,6 +93,8 @@ export const labels: Record<string, string> = {
   payments: "Payments",
   "payment-methods": "Receiving accounts",
   notifications: "Notifications",
+  complaints: "Complaints",
+  additional: "Additional",
   analytics: "Analytics",
   profile: "My profile",
 };

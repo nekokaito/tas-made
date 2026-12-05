@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { createDatabase } from "./cms-db.mjs";
 
-test("checkout reserves stock once and sends a full, customer-owned bKash payment to CMS", async () => {
+test("checkout creates an order and reserves stock only when bKash details are submitted", async () => {
   const db = await createDatabase();
   const [
     admin,
@@ -139,30 +139,141 @@ test("checkout reserves stock once and sends a full, customer-owned bKash paymen
     );
     assert.equal(saved.id, order);
     assert.equal(saved.items.length, 2);
-    assert.equal(saved.reference, "TAS-ORD001");
+    assert.equal(saved.status, "draft");
+    assert.equal(saved.reference, null);
+    const setRates = (owner, inside, outside, version = 1) =>
+      actor(owner, "select * from public.cms_save_delivery_rates($1,$2,$3)", [
+        inside,
+        outside,
+        version,
+      ]);
+    await assert.rejects(setRates(null, 0, 155.25), { code: "42501" });
+    await assert.rejects(setRates(customer, 0, 155.25), { code: "42501" });
+    await assert.rejects(
+      actor(customer, "update public.delivery_rates set inside=0"),
+      { code: "42501" },
+    );
+    for (const inside of [-1, 45.125, 100000000, null])
+      await assert.rejects(setRates(admin, inside, 155.25), { code: "23514" });
+    assert.deepEqual((await setRates(admin, 0, 155.25)).rows, [
+      { inside: "0.00", outside: "155.25", version: 2 },
+    ]);
+    await assert.rejects(setRates(admin, 90, 130), { code: "40001" });
+    assert.deepEqual(
+      (
+        await actor(
+          customer,
+          "select inside, outside from public.delivery_rates",
+        )
+      ).rows,
+      [{ inside: "0.00", outside: "155.25" }],
+    );
+    assert.equal((await status(order, customer)).delivery, 130);
     const readReceipt = (actorId, orderId = order) =>
       actor(actorId, "select public.customer_order_receipt($1) as receipt", [
         orderId,
       ]);
+    const receiptableOrders = (actorId) =>
+      actor(actorId, "select * from public.customer_receiptable_orders($1)", [
+        [order, secondOrder],
+      ]);
     await assert.rejects(readReceipt(null), { code: "42501" });
     await assert.rejects(readReceipt(admin), { code: "42501" });
     await assert.rejects(readReceipt(other), { code: "P0002" });
-    const receiptBeforePaying = (await readReceipt(customer)).rows[0].receipt;
-    assert.equal(receiptBeforePaying.record.order_number, "TAS-ORD001");
-    assert.equal(receiptBeforePaying.related.items.length, 2);
-    assert.deepEqual(receiptBeforePaying.related.payments, []);
-    assert.deepEqual(receiptBeforePaying.record.payment_method, {
-      provider: "bkash",
-    });
+    await assert.rejects(readReceipt(customer), { code: "P0002" });
+    await assert.rejects(
+      actor(customer, "select id from private.checkout_drafts"),
+      {
+        code: "42501",
+      },
+    );
+    const orderRows = (owner, id = order) =>
+      actor(owner, "select order_number from public.orders where id=$1", [id]);
+    assert.deepEqual((await orderRows(customer)).rows, []);
+    assert.deepEqual((await orderRows(admin)).rows, []);
     assert.deepEqual(
-      receiptBeforePaying.related.items.find((item) => !item.custom_order_id)
-        .product,
-      { image_url: "/bear.png" },
+      (
+        await db.query("select stock from public.products where id=$1", [
+          product,
+        ])
+      ).rows,
+      [{ stock: 3 }],
+    );
+    assert.deepEqual(
+      (
+        await db.query("select status from public.custom_orders where id=$1", [
+          custom,
+        ])
+      ).rows,
+      [{ status: "accepted" }],
     );
     assert.equal(
-      receiptBeforePaying.related.items.find((item) => item.custom_order_id)
-        .product,
-      null,
+      (
+        await db.query(
+          "select count(*)::int as count from public.notifications where order_id=$1",
+          [order],
+        )
+      ).rows[0].count,
+      0,
+    );
+    await assert.rejects(status(order, other), { code: "PT404" });
+    await assert.rejects(pay(order, other), { code: "PT404" });
+    await assert.rejects(pay(order, customer, submission, "invalid"), {
+      code: "PT400",
+    });
+    await db.query("update public.products set stock=1 where id=$1", [product]);
+    await assert.rejects(pay(order, customer), {
+      code: "PT409",
+      message: /no longer available/,
+    });
+    await db.query("update public.products set stock=3,price=201 where id=$1", [
+      product,
+    ]);
+    await assert.rejects(pay(order, customer), {
+      code: "PT409",
+      message: /total changed/,
+    });
+    assert.deepEqual((await orderRows(admin)).rows, []);
+    assert.equal((await status(order, customer)).status, "draft");
+    await db.query("update public.products set price=200 where id=$1", [
+      product,
+    ]);
+
+    await db.query(
+      "update public.payment_methods set is_active=false where id=$1",
+      [receiver],
+    );
+    await assert.rejects(
+      start(secondOrder, other, 355.25, [{ product_id: product, quantity: 1 }]),
+      { code: "PT503" },
+    );
+    assert.equal((await status(order, customer)).account.active, false);
+    assert.equal((await pay(order, customer)).rows[0].id, submission);
+    assert.equal(
+      (await pay(order, customer, randomUUID(), "01800000000", "TRX123"))
+        .rows[0].id,
+      submission,
+    );
+    await assert.rejects(pay(order, customer, randomUUID(), "01900000000"), {
+      code: "PT409",
+    });
+    const placed = await status(order, customer);
+    assert.equal(placed.status, "pending");
+    assert.equal(placed.reference, "TAS-ORD001");
+    assert.equal(placed.payment.status, "pending");
+    assert.deepEqual((await orderRows(customer)).rows, [
+      { order_number: placed.reference },
+    ]);
+    assert.deepEqual((await orderRows(admin)).rows, [
+      { order_number: placed.reference },
+    ]);
+    assert.deepEqual(
+      (
+        await db.query("select id from private.checkout_drafts where id=$1", [
+          order,
+        ])
+      ).rows,
+      [],
     );
     assert.deepEqual(
       (
@@ -180,49 +291,14 @@ test("checkout reserves stock once and sends a full, customer-owned bKash paymen
       ).rows,
       [{ status: "ordered" }],
     );
-    assert.equal(
-      (
-        await db.query(
-          "select count(*)::int as count from public.notifications where order_id=$1",
-          [order],
-        )
-      ).rows[0].count,
-      1,
-    );
-    await assert.rejects(status(order, other), { code: "PT404" });
-    await assert.rejects(pay(order, other), { code: "PT404" });
-    await assert.rejects(pay(order, customer, submission, "invalid"), {
-      code: "PT400",
-    });
+    await assert.rejects(readReceipt(customer), { code: "PT409" });
+    assert.deepEqual((await receiptableOrders(customer)).rows, []);
     await assert.rejects(
-      start(
-        secondOrder,
-        customer,
-        480,
-        [{ product_id: product, quantity: 2 }],
-        { ...delivery, zone: "inside" },
-      ),
-      { code: "PT409" },
+      actor(admin, "select public.cms_set_order_status($1,'completed',null)", [
+        order,
+      ]),
+      { code: "23514", message: /Full verified payment is required/ },
     );
-
-    await db.query(
-      "update public.payment_methods set is_active=false where id=$1",
-      [receiver],
-    );
-    await assert.rejects(
-      start(secondOrder, other, 330, [{ product_id: product, quantity: 1 }]),
-      { code: "PT503" },
-    );
-    assert.equal((await status(order, customer)).account.active, false);
-    assert.equal((await pay(order, customer)).rows[0].id, submission);
-    assert.equal(
-      (await pay(order, customer, randomUUID(), "01800000000", "TRX123"))
-        .rows[0].id,
-      submission,
-    );
-    await assert.rejects(pay(order, customer, randomUUID(), "01900000000"), {
-      code: "PT409",
-    });
 
     const received = await actor(
       admin,
@@ -232,7 +308,7 @@ test("checkout reserves stock once and sends a full, customer-owned bKash paymen
     assert.deepEqual(received.rows, [
       {
         order_id: order,
-        order_number: saved.reference,
+        order_number: placed.reference,
         payment_method_id: receiver,
         amount: "680.00",
         receiver_number: "01700000000",
@@ -241,6 +317,15 @@ test("checkout reserves stock once and sends a full, customer-owned bKash paymen
         status: "pending",
       },
     ]);
+    assert.deepEqual(
+      (
+        await db.query(
+          "select title from public.notifications where order_id=$1 order by title",
+          [order],
+        )
+      ).rows,
+      [{ title: "Order placed" }, { title: "Payment pending review" }],
+    );
     assert.deepEqual(
       (await actor(customer, "select id from public.payments")).rows,
       [],
@@ -254,6 +339,8 @@ test("checkout reserves stock once and sends a full, customer-owned bKash paymen
       status: "rejected",
       reason: "Check the sender number",
     });
+    await assert.rejects(readReceipt(customer), { code: "PT409" });
+    assert.deepEqual((await receiptableOrders(customer)).rows, []);
     assert.equal((await pay(order, customer)).rows[0].id, submission);
     const corrected = randomUUID();
     assert.equal(
@@ -265,6 +352,22 @@ test("checkout reserves stock once and sends a full, customer-owned bKash paymen
     ]);
     assert.equal((await status(order, customer)).payment.status, "verified");
     const paidReceipt = (await readReceipt(customer)).rows[0].receipt;
+    assert.deepEqual((await receiptableOrders(customer)).rows, [
+      { order_id: order },
+    ]);
+    assert.deepEqual((await receiptableOrders(other)).rows, []);
+    await assert.rejects(readReceipt(other), { code: "P0002" });
+    assert.equal(paidReceipt.record.order_number, placed.reference);
+    assert.equal(paidReceipt.related.items.length, 2);
+    assert.deepEqual(paidReceipt.record.payment_method, { provider: "bkash" });
+    assert.deepEqual(
+      paidReceipt.related.items.find((item) => !item.custom_order_id).product,
+      { image_url: "/bear.png" },
+    );
+    assert.equal(
+      paidReceipt.related.items.find((item) => item.custom_order_id).product,
+      null,
+    );
     assert.deepEqual(
       paidReceipt.related.payments.map(({ status }) => status).sort(),
       ["rejected", "verified"],
@@ -280,20 +383,41 @@ test("checkout reserves stock once and sends a full, customer-owned bKash paymen
       "update public.payment_methods set is_active=true where id=$1",
       [receiver],
     );
-    await start(secondOrder, other, 330, [
+    await assert.rejects(
+      start(secondOrder, other, 330, [{ product_id: product, quantity: 1 }]),
+      { code: "PT409", message: /delivery charge changed/ },
+    );
+    const insideDraft = randomUUID();
+    await start(
+      insideDraft,
+      other,
+      200,
+      [{ product_id: product, quantity: 1 }],
+      {
+        ...delivery,
+        zone: "inside",
+      },
+    );
+    assert.equal((await status(insideDraft, other)).delivery, 0);
+    await start(secondOrder, other, 355.25, [
       { product_id: product, quantity: 1 },
     ]);
-    assert.equal((await status(secondOrder, other)).reference, "TAS-ORD002");
+    assert.equal((await status(secondOrder, other)).reference, null);
+    assert.equal((await status(secondOrder, other)).delivery, 155.25);
     await assert.rejects(pay(secondOrder, other, randomUUID()), {
       code: "PT409",
     });
+    assert.deepEqual((await orderRows(admin, secondOrder)).rows, []);
+    await pay(secondOrder, other, randomUUID(), "01800000000", "TRX456");
+    assert.equal((await status(secondOrder, other)).reference, "TAS-ORD002");
+    assert.equal((await status(secondOrder, other)).total, 355.25);
     await actor(
       admin,
-      "select public.cms_set_order_status($1,'not_completed','Unpaid test order')",
+      "select public.cms_set_order_status($1,'not_completed','Cancelled test order')",
       [secondOrder],
     );
     await assert.rejects(
-      pay(secondOrder, other, randomUUID(), "01800000000", "TRX456"),
+      pay(secondOrder, other, randomUUID(), "01800000000", "TRX789"),
       { code: "PT409" },
     );
     assert.equal(
@@ -310,6 +434,7 @@ test("checkout reserves stock once and sends a full, customer-owned bKash paymen
     );
     await assert.rejects(status(order, customer), { code: "42501" });
     await assert.rejects(readReceipt(customer), { code: "42501" });
+    await assert.rejects(receiptableOrders(customer), { code: "42501" });
     await assert.rejects(pay(order, customer), { code: "42501" });
   } finally {
     await db.close();

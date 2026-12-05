@@ -214,13 +214,13 @@ export type Database = {
       customer_complaints: {
         Row: {
           id: string;
-          user_id: string;
+          user_id: string | null;
           message: string;
           created_at: string;
         };
         Insert: {
           id: string;
-          user_id: string;
+          user_id?: string | null;
           message: string;
           created_at?: string;
         };
@@ -258,6 +258,17 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
+      };
+      delivery_rates: {
+        Row: { id: boolean; inside: number; outside: number; version: number };
+        Insert: {
+          id?: boolean;
+          inside: number;
+          outside: number;
+          version?: number;
+        };
+        Update: Partial<Database["public"]["Tables"]["delivery_rates"]["Insert"]>;
+        Relationships: [];
       };
       favorites: {
         Row: {
@@ -754,6 +765,14 @@ export type Database = {
         };
         Returns: string;
       };
+      cms_save_delivery_rates: {
+        Args: {
+          p_inside: number;
+          p_outside: number;
+          p_expected_version: number;
+        };
+        Returns: { inside: number; outside: number; version: number }[];
+      };
       cms_save_payment_method: {
         Args: {
           p_id: string | null;
@@ -786,6 +805,10 @@ export type Database = {
         Returns: Json;
       };
       customer_order_receipt: { Args: { p_id: string | null }; Returns: Json };
+      customer_receiptable_orders: {
+        Args: { p_ids: string[] };
+        Returns: { order_id: string }[];
+      };
       customer_request_product: {
         Args: { p_product_id: string | null };
         Returns: string;

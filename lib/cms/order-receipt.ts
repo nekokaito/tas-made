@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+export const receiptVerificationMessage =
+  "The receipt is available after payment verification.";
+
 const money = z.number().finite().nonnegative();
 const provider = z.enum(["bkash", "nagad"]);
 const orderSchema = z.object({
@@ -38,24 +41,27 @@ const receiptSchema = z.object({
   }),
 });
 
+export function isVerifiedPayment(payment: unknown) {
+  return (
+    payment !== null &&
+    typeof payment === "object" &&
+    "status" in payment &&
+    payment.status === "verified"
+  );
+}
+
 export function readOrderReceipt(detail: unknown) {
   const {
     record: order,
     related: { items, payments },
   } = receiptSchema.parse(detail);
-  const payment =
-    payments.find(({ status }) => status === "verified") ??
-    payments.find(({ status }) => status === "pending");
-  const method =
-    payment?.provider ??
-    order.payment_method?.provider ??
-    payments[0]?.provider;
+  const payment = payments.find(isVerifiedPayment);
+  if (!payment) throw new Error(receiptVerificationMessage);
   return {
     order,
     items,
-    paymentMethod:
-      method === "bkash" ? "bKash" : method === "nagad" ? "Nagad" : null,
-    transactionId: payment?.transaction_id?.trim() || null,
+    paymentMethod: payment.provider === "bkash" ? "bKash" : "Nagad",
+    transactionId: payment.transaction_id?.trim() || null,
   };
 }
 

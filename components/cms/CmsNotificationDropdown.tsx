@@ -45,7 +45,7 @@ export default function CmsNotificationDropdown({
           }
         >
           <Bell aria-hidden="true" />
-          <span aria-hidden="true" className="absolute -top-1 -right-1">
+          <span aria-hidden="true" className="absolute -top-1 -right-1 grid">
             <CmsUnreadBadge count={count} />
           </span>
         </Button>

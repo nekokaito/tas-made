@@ -34,5 +34,27 @@ export async function getCustomerOrders(requestedPage?: string) {
         : null;
   const orders = result?.data?.slice(0, PAGE_SIZE) ?? [];
   const hasMore = (result?.data?.length ?? 0) > PAGE_SIZE;
-  return { page, orders, error, hasMore };
+  const receiptAvailability =
+    "error" in session || !orders.length
+      ? null
+      : await session.supabase.rpc("customer_receiptable_orders", {
+          p_ids: orders.map(({ id }) => id),
+        });
+  if (receiptAvailability?.error)
+    console.error("Could not check order receipt availability", {
+      code: receiptAvailability.error.code,
+    });
+  const receiptableIds = new Set(
+    receiptAvailability?.data?.map(({ order_id }) => order_id),
+  );
+  return {
+    page,
+    orders: orders.map((order) => ({
+      ...order,
+      receiptAvailable: receiptableIds.has(order.id),
+    })),
+    error,
+    hasMore,
+    receiptError: Boolean(receiptAvailability?.error),
+  };
 }

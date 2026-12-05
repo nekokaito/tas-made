@@ -5,6 +5,7 @@ import CheckoutShell from "@/components/checkout/CheckoutShell";
 import { requireCustomer } from "@/lib/auth/customer";
 import { AuthError } from "@/lib/auth/http";
 import { checkoutReturnPath } from "@/lib/checkout-payment";
+import { readDeliveryRates } from "@/lib/delivery-rates-server";
 
 export const metadata: Metadata = {
   title: "Checkout | Tas Made",
@@ -38,12 +39,20 @@ export default async function CheckoutPage({
     );
 
   const { id, name, email, phone } = session.customer;
+  const { data: rates, error } = await readDeliveryRates(session.supabase);
+  if (error)
+    console.error("Could not load checkout delivery charges", {
+      code: error.code,
+    });
   return (
     <CheckoutShell>
       <CheckoutFlow
         key={id}
         customerId={id}
         contact={{ name, email, phone: phone ?? "" }}
+        deliveryRates={
+          rates && { inside: rates.inside, outside: rates.outside }
+        }
       />
     </CheckoutShell>
   );

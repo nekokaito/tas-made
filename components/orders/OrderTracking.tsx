@@ -7,7 +7,7 @@ interface OrderTrackingProps {
   result: Awaited<ReturnType<typeof getCustomerOrders>>;
 }
 export default function OrderTracking({ result }: OrderTrackingProps) {
-  const { page, orders, error, hasMore } = result;
+  const { page, orders, error, hasMore, receiptError } = result;
   const date = new Intl.DateTimeFormat("en-BD", {
     dateStyle: "medium",
     timeZone: "Asia/Dhaka",
@@ -31,6 +31,11 @@ export default function OrderTracking({ result }: OrderTrackingProps) {
         <p className="mt-3 text-sm leading-7 text-[#95778c]">
           Check the latest status of your purchase orders.
         </p>
+        {receiptError && (
+          <p role="alert" className="mt-3 text-sm">
+            Receipt availability is temporarily unavailable.
+          </p>
+        )}
         {error ? (
           <div role="alert" className="mt-6 rounded-3xl bg-white/80 p-6">
             <p>{error}</p>
@@ -87,12 +92,14 @@ export default function OrderTracking({ result }: OrderTrackingProps) {
                     <p className="text-xs text-[#95778c]">
                       Last updated {date.format(new Date(order.updated_at))}
                     </p>
-                    <div className="ml-auto max-w-full text-right">
-                      <DownloadReceiptButton
-                        orderId={order.id}
-                        scope="customer"
-                      />
-                    </div>
+                    {order.receiptAvailable && (
+                      <div className="ml-auto max-w-full text-right">
+                        <DownloadReceiptButton
+                          orderId={order.id}
+                          scope="customer"
+                        />
+                      </div>
+                    )}
                   </div>
                 </li>
               );

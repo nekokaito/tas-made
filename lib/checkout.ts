@@ -1,12 +1,10 @@
 import { z } from "zod";
 import { customerEmail, customerPhone } from "@/lib/auth/schemas";
-
-export const deliveryZones = {
-  inside: { label: "Inside Dhaka", charge: 80 },
-  outside: { label: "Outside Dhaka", charge: 130 },
-} as const;
-
-export type DeliveryZone = keyof typeof deliveryZones;
+import {
+  deliveryZoneNames,
+  type DeliveryRates,
+  type DeliveryZone,
+} from "@/lib/delivery-rates";
 
 // Bangladesh National Portal: https://bangladesh.gov.bd/views/district-list
 export const bangladeshDistricts = [
@@ -82,7 +80,7 @@ export const deliveryDetails = z
     phone: customerPhone,
     email: customerEmail,
     address: z.string().trim().min(1, "Enter your delivery address.").max(500),
-    zone: z.enum(["inside", "outside"]),
+    zone: z.enum(deliveryZoneNames),
     district: z.string().optional(),
   })
   .superRefine(({ zone, district }, context) => {
@@ -102,7 +100,12 @@ export const deliveryDetails = z
     district: data.zone === "inside" ? undefined : data.district,
   }));
 
-export function checkoutBill(subtotal: number, zone: DeliveryZone | null) {
-  const delivery = zone ? deliveryZones[zone].charge : null;
-  return { subtotal, delivery, total: subtotal + (delivery ?? 0) };
+export function checkoutBill(
+  subtotal: number,
+  zone: DeliveryZone | null,
+  deliveryRates: DeliveryRates,
+) {
+  const delivery = zone ? deliveryRates[zone] : null;
+  const total = Math.round((subtotal + (delivery ?? 0)) * 100) / 100;
+  return { subtotal, delivery, total };
 }

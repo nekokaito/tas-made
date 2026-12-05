@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useContext, useState } from "react";
 import { ArrowUpRight, Bell } from "lucide-react";
 import CmsPageTitle from "@/components/cms/CmsPageTitle";
+import CmsUnreadBadge from "@/components/cms/CmsUnreadBadge";
 import SiteLoader from "@/components/shared/site-loader";
 import { Button } from "@/components/ui/button";
 import {
@@ -37,8 +38,15 @@ export default function CmsNotifications() {
         <div>
           <CmsPageTitle section="notifications" id="cms-inbox-heading" />
           {summary.data && (
-            <p className="mt-1 text-sm text-muted-foreground">
-              {summary.data.counts.notifications} unread
+            <p className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
+              {summary.data.counts.notifications ? (
+                <>
+                  <CmsUnreadBadge count={summary.data.counts.notifications} />
+                  <span aria-hidden="true">Unread</span>
+                </>
+              ) : (
+                "No unread notifications"
+              )}
             </p>
           )}
         </div>

@@ -1,6 +1,12 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { deliveryRateSettings } from "@/lib/delivery-rates";
+import { readDeliveryRates } from "@/lib/delivery-rates-server";
+import {
+  isVerifiedPayment,
+  receiptVerificationMessage,
+} from "@/lib/cms/order-receipt";
 import type { Json } from "@/types/database";
 import { readCmsReels, writeCmsReel } from "@/lib/reels-data";
 import { requireAdmin, sameOrigin } from "./auth";
@@ -46,6 +52,8 @@ const searchColumns: Record<Resource, string[]> = {
   "payment-methods": ["account_name", "account_number"],
 };
 const paginationInput = z.coerce.number().int().min(1);
+const orderPaymentFields =
+  "id,verified_payment:payments!payments_order_id_fkey(id,status,transaction_id),latest_payment:payments!payments_order_id_fkey(id,status,transaction_id)";
 
 async function readOrderRecords<T>(
   page: (
@@ -70,7 +78,16 @@ async function readOrderRecords<T>(
 
 export async function getCms(request: Request, path: string[]) {
   const { supabase, admin } = await requireAdmin();
-  if (path.length > 2) throw new CmsError(404, "Page not found.");
+  const receiptRequested =
+    path.length === 3 && path[0] === "orders" && path[2] === "receipt";
+  if (path.length > 2 && !receiptRequested)
+    throw new CmsError(404, "Page not found.");
+  if (path[0] === "additional") {
+    if (path.length !== 1) throw new CmsError(404, "Page not found.");
+    const result = await readDeliveryRates(supabase);
+    checkDatabase(result.error);
+    return result.data;
+  }
   if (path[0] === "reels") {
     if (path.length !== 1) throw new CmsError(404, "Page not found.");
     return readCmsReels(supabase);
@@ -107,7 +124,9 @@ export async function getCms(request: Request, path: string[]) {
     checkDatabase(result.error);
     if (!result.data) throw new CmsError(404, "Record not found.");
     const related: Record<string, unknown> = {};
-    if (resource === "orders" && "user_id" in result.data) {
+    if (resource === "orders") {
+      if (!("user_id" in result.data))
+        throw new CmsError(503, "The order could not be loaded.");
       const [items, payments, customer] = await Promise.all([
         readOrderRecords((from, to) =>
           supabase
@@ -133,6 +152,8 @@ export async function getCms(request: Request, path: string[]) {
           .maybeSingle(),
       ]);
       checkDatabase(customer.error);
+      if (receiptRequested && !payments.some(isVerifiedPayment))
+        throw new CmsError(409, receiptVerificationMessage);
       related.items = items;
       related.payments = payments;
       related.customer = customer.data;
@@ -360,18 +381,49 @@ export async function getCms(request: Request, path: string[]) {
           ),
         ]
       : [];
-  const customers = customerIds.length
-    ? await supabase.from("users").select("id,image_url").in("id", customerIds)
-    : null;
+  const orderIds =
+    resource === "orders"
+      ? records.flatMap(({ id }) => (typeof id === "string" ? [id] : []))
+      : [];
+  const [customers, orderPayments] = await Promise.all([
+    customerIds.length
+      ? supabase.from("users").select("id,image_url").in("id", customerIds)
+      : null,
+    orderIds.length
+      ? supabase
+          .from("orders")
+          .select(orderPaymentFields)
+          .in("id", orderIds)
+          .eq("verified_payment.status", "verified")
+          .limit(1, { referencedTable: "verified_payment" })
+          .order("created_at", {
+            ascending: false,
+            referencedTable: "latest_payment",
+          })
+          .order("id", { referencedTable: "latest_payment" })
+          .limit(1, { referencedTable: "latest_payment" })
+      : null,
+  ]);
   checkDatabase(customers?.error ?? null);
+  checkDatabase(orderPayments?.error ?? null);
   const customerProfiles = new Map(
     customers?.data?.map(({ id, image_url }) => [id, { image_url }]),
+  );
+  const paymentsByOrder = new Map(
+    orderPayments?.data?.map(({ id, verified_payment, latest_payment }) => [
+      id,
+      verified_payment[0] ?? latest_payment[0] ?? null,
+    ]),
   );
   const rows = records.map((row) => {
     if ("reference_image_url" in row) row.reference_image_url = null;
     if (resource === "orders") {
       return {
         ...row,
+        payment:
+          typeof row.id === "string"
+            ? (paymentsByOrder.get(row.id) ?? null)
+            : null,
         customer_profile:
           typeof row.user_id === "string"
             ? (customerProfiles.get(row.user_id) ?? null)
@@ -404,6 +456,25 @@ export async function writeCms(request: Request, path: string[]) {
   if (!sameOrigin(request)) throw new CmsError(403, "Invalid request origin.");
   const { supabase, admin } = await requireAdmin();
   if (path.length > 2) throw new CmsError(404, "Page not found.");
+  if (path[0] === "additional") {
+    if (path.length !== 1) throw new CmsError(404, "Page not found.");
+    if (request.method !== "PATCH")
+      throw new CmsError(405, "This operation is not supported.");
+    const { inside, outside, version } = deliveryRateSettings.parse(
+      await readJson(request),
+    );
+    const result = await supabase
+      .rpc("cms_save_delivery_rates", {
+        p_inside: inside,
+        p_outside: outside,
+        p_expected_version: version,
+      })
+      .single();
+    if (result.error?.code === "40001")
+      throw new CmsError(409, result.error.message);
+    checkDatabase(result.error);
+    return result.data;
+  }
   const id = path[1] ? uuid.parse(path[1]) : null;
   if (path[0] === "reels") return writeCmsReel(supabase, request, id);
   if (request.method === "DELETE") {

@@ -32,6 +32,13 @@ interface CmsShellProps {
   adminId: string;
 }
 
+const bottomLinks = [
+  { section: "dashboard", label: "Home" },
+  { section: "orders", label: labels.orders },
+  { section: "payments", label: labels.payments },
+  { section: "notifications", label: "Alerts" },
+];
+
 export function CmsShell({
   children,
   profile: initialProfile,
@@ -179,7 +186,6 @@ export function CmsShell({
       </div>
     </>
   );
-  const bottomSections = ["dashboard", "products", "orders", "payments"];
   return (
     <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
       <div className="min-h-screen bg-[#f7f6f9] text-[#292336] lg:grid lg:grid-cols-[230px_minmax(0,1fr)]">
@@ -222,9 +228,9 @@ export function CmsShell({
         </div>
         <nav
           aria-label="CMS quick navigation"
-          className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 mx-auto grid max-w-lg grid-cols-5 gap-1 rounded-[2rem] border border-[#d9cde4] bg-[#ddd3eeed] p-2 shadow-lg backdrop-blur-md sm:gap-2 lg:hidden"
+          className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 mx-auto grid max-w-lg grid-cols-5 gap-1 rounded-full border border-[#d9cde4] bg-[#ddd3eeed] p-2 shadow-lg backdrop-blur-md sm:gap-2 lg:hidden"
         >
-          {bottomSections.map((section) => {
+          {bottomLinks.map(({ section, label }) => {
             const Icon = cmsSectionIcons[section];
             const active = currentSection === section;
             return (
@@ -232,22 +238,22 @@ export function CmsShell({
                 key={section}
                 href={`/cms/${section}`}
                 aria-current={active ? "page" : undefined}
-                className={`flex h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-3xl px-1 text-[10px] leading-tight font-medium transition-colors ${active ? "bg-[#6c4c85] text-white" : "text-[#554361] hover:bg-white/50"}`}
+                className={`flex h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-full px-1 text-[10px] leading-tight font-medium transition-colors ${active ? "bg-[#6c4c85] text-white" : "text-[#554361] hover:bg-white/50"}`}
               >
                 <span className="relative">
                   <Icon aria-hidden="true" className="size-5" />
-                  <span className="absolute -top-2 left-4">
+                  <span className="absolute -top-2 left-3 grid">
                     <CmsUnreadBadge count={counts[section]} />
                   </span>
                 </span>
-                {section === "dashboard" ? "Home" : labels[section]}
+                {label}
               </Link>
             );
           })}
           <DialogTrigger asChild>
             <button
               type="button"
-              className="flex h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-3xl px-1 text-[10px] leading-tight font-medium text-[#554361] hover:bg-white/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-full px-1 text-[10px] leading-tight font-medium text-[#554361] hover:bg-white/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               aria-label="Open all CMS routes"
             >
               <Menu aria-hidden="true" className="size-5" />

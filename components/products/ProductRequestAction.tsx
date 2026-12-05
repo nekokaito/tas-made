@@ -61,9 +61,6 @@ export default function ProductRequestAction({
 
   return (
     <div className="min-w-0 flex-1">
-      <p className="mb-1 text-center text-sm text-muted-foreground">
-        Out of stock
-      </p>
       {order ? (
         <Link href={customOrderHref(order.product_code)} className={actionClass}>
           {order.status === "pending" ? "Requested · View request" : "View request"}

@@ -8,6 +8,7 @@ let authError = null;
 let databaseError = false;
 let filters = [];
 let ranges = [];
+let receiptableIds = [];
 const order = {
   id: "order-1",
   order_number: "TAS-001",
@@ -44,6 +45,15 @@ mock.module("../lib/auth/customer", () => ({
           expect(table).toBe("orders");
           return query;
         },
+        rpc: async (name, { p_ids }) => {
+          expect(name).toBe("customer_receiptable_orders");
+          return {
+            data: p_ids
+              .filter((id) => receiptableIds.includes(id))
+              .map((id) => ({ order_id: id })),
+            error: null,
+          };
+        },
       },
     };
   },
@@ -64,6 +74,7 @@ beforeEach(() => {
   databaseError = false;
   filters = [];
   ranges = [];
+  receiptableIds = [];
   rows = [{ ...order }];
 });
 
@@ -78,8 +89,7 @@ test("orders are restricted to the current customer and track actual statuses", 
     expect(markup).toContain("Order tracking");
     expect(markup).toContain("TAS-001");
     expect(markup).toContain(label);
-    expect(markup).toContain("Download receipt");
-    expect(markup).toContain("ml-auto max-w-full text-right");
+    expect(markup).not.toContain("Download receipt");
     expect(markup).not.toContain("View payment details");
     expect(markup.includes("Reason:")).toBe(status === "not_completed");
   }
@@ -88,6 +98,14 @@ test("orders are restricted to the current customer and track actual statuses", 
       (filter) => filter[0] === "user_id" && filter[1] === "customer-1",
     ),
   ).toBe(true);
+});
+
+test("only orders with verified payments offer a receipt even before delivery", async () => {
+  receiptableIds = [order.id];
+  rows = [order, { ...order, id: "order-2", order_number: "TAS-002" }];
+  const markup = await render();
+  expect(markup).toContain("TAS-002");
+  expect((markup.match(/Download receipt/g) ?? []).length).toBe(1);
 });
 
 test("empty and failed loads have distinct states without leaking database errors", async () => {

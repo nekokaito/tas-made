@@ -31,7 +31,7 @@ export default function ReelStory() {
         <ReelVideo
           src="/videos/crochet-reel.mp4"
           poster="/videos/crochet-reel-poster.jpg"
-          title="Make a flower pot with me"
+          title=""
         />
       </div>
     </section>

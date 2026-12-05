@@ -147,12 +147,14 @@ test("orders, payments, requests, and quote responses reach every admin with ind
   );
 });
 
-test("a complaint is delivered once, preserves its text, and is restricted to signed-in customers", async () => {
+test("a signed-in complaint is delivered once and shows the customer profile only to admins", async () => {
   const sql = "select public.customer_submit_complaint($1,$2) as id";
   const message = "My package arrived damaged.\nOrder TAS-TEST.";
-  await assert.rejects(actor(null, sql, [complaintId, message]), {
-    code: "42501",
-  });
+  const imageUrl = "https://example.invalid/customer-photo.webp";
+  await db.query("update public.users set image_url=$2 where id=$1", [
+    customer,
+    imageUrl,
+  ]);
   await assert.rejects(actor(admin, sql, [complaintId, message]), {
     code: "42501",
   });
@@ -169,16 +171,19 @@ test("a complaint is delivered once, preserves its text, and is restricted to si
   await assert.rejects(actor(customer, sql, [admin, message]), {
     code: "P0429",
   });
-  await assert.rejects(
-    actor(customer, "select message from public.customer_complaints"),
-    { code: "42501" },
-  );
+  const listSql = `select c.id,c.message,u.name,u.image_url
+    from public.customer_complaints c left join public.users u on u.id=c.user_id`;
+  assert.deepEqual((await actor(customer, listSql)).rows, []);
+  await assert.rejects(actor(null, listSql), { code: "42501" });
   for (const recipient of [admin, otherAdmin]) {
     const { rows } = await actor(
       recipient,
       "select title,message from public.cms_notifications where kind='complaint'",
     );
     assert.deepEqual(rows, [{ title: "Complaint from Customer", message }]);
+    assert.deepEqual((await actor(recipient, listSql)).rows, [
+      { id: complaintId, message, name: "Customer", image_url: imageUrl },
+    ]);
   }
   await actor(
     admin,
@@ -192,4 +197,57 @@ test("a complaint is delivered once, preserves its text, and is restricted to si
     payments: 0,
   });
   assert.equal((await summary(admin)).newest.is_read, false);
+});
+
+test("guests can submit once per request ID without an account and share a bounded intake", async () => {
+  const sql = "select public.customer_submit_complaint($1,$2) as id";
+  const guestId = "00000000-0000-4000-8000-000000000005";
+  const extraId = "00000000-0000-4000-8000-000000000006";
+  const message = "The package was missing an item.";
+  await assert.rejects(actor(null, sql, [guestId, "short"]), { code: "22023" });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    assert.deepEqual((await actor(null, sql, [guestId, message])).rows, [
+      { id: guestId },
+    ]);
+  }
+  await assert.rejects(actor(null, sql, [guestId, "A different complaint."]), {
+    code: "23505",
+  });
+  assert.deepEqual(
+    (
+      await actor(
+        admin,
+        "select message from public.customer_complaints where id=$1",
+        [guestId],
+      )
+    ).rows,
+    [{ message }],
+  );
+  assert.deepEqual(
+    (
+      await actor(
+        admin,
+        "select title,message from public.cms_notifications where record_id=$1",
+        [guestId],
+      )
+    ).rows,
+    [{ title: "Complaint from Anonymous", message }],
+  );
+  await db.query(
+    "insert into public.customer_complaints(id,message) select gen_random_uuid(),$1 from generate_series(1,11)",
+    [message],
+  );
+  await assert.rejects(actor(null, sql, [extraId, message]), { code: "P0429" });
+  assert.deepEqual((await actor(null, sql, [guestId, message])).rows, [
+    { id: guestId },
+  ]);
+
+  await actor(
+    admin,
+    "select public.cms_block_customer($1,true,'Test restriction')",
+    [customer],
+  );
+  await assert.rejects(actor(customer, sql, [extraId, message]), {
+    code: "42501",
+  });
 });

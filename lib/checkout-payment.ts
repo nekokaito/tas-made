@@ -57,8 +57,8 @@ export const checkoutPayment = z
 
 const checkoutOrder = z.object({
   id: checkoutId,
-  reference: z.string(),
-  status: z.enum(["pending", "completed", "not_completed"]),
+  reference: z.string().nullable(),
+  status: z.enum(["draft", "pending", "completed", "not_completed"]),
   subtotal: z.number(),
   delivery: z.number(),
   total: z.number(),

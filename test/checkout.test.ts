@@ -6,6 +6,7 @@ import {
   deliveryDetails,
 } from "@/lib/checkout";
 import { checkoutPayment, checkoutReturnPath } from "@/lib/checkout-payment";
+import { deliveryRateSettings } from "@/lib/delivery-rates";
 
 const delivery = {
   name: "  Tas Customer  ",
@@ -43,21 +44,32 @@ test("the district list includes all 64 unique districts, including Dhaka", () =
 });
 
 test("checkout adds the selected delivery rate to the subtotal", () => {
-  assert.deepEqual(checkoutBill(500.5, null), {
+  const rates = { inside: 92.75, outside: 0 };
+  assert.deepEqual(checkoutBill(500.5, null, rates), {
     subtotal: 500.5,
     delivery: null,
     total: 500.5,
   });
-  assert.deepEqual(checkoutBill(500.5, "inside"), {
+  assert.deepEqual(checkoutBill(500.5, "inside", rates), {
     subtotal: 500.5,
-    delivery: 80,
-    total: 580.5,
+    delivery: 92.75,
+    total: 593.25,
   });
-  assert.deepEqual(checkoutBill(500.5, "outside"), {
+  assert.deepEqual(checkoutBill(500.5, "outside", rates), {
     subtotal: 500.5,
-    delivery: 130,
-    total: 630.5,
+    delivery: 0,
+    total: 500.5,
   });
+});
+
+test("delivery settings accept free delivery and BDT cents and reject invalid rates", () => {
+  const rates = { inside: 0, outside: 150.25, version: 1 };
+  assert.deepEqual(deliveryRateSettings.parse(rates), rates);
+  for (const inside of [-1, 20.125, 100000000, null, "40"])
+    assert.equal(
+      deliveryRateSettings.safeParse({ ...rates, inside }).success,
+      false,
+    );
 });
 
 test("the delivery review validates editable contact details and requires a district outside Dhaka", () => {

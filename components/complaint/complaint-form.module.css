@@ -1,0 +1,103 @@
+.page {
+  display: grid;
+  min-height: 100svh;
+  place-items: center;
+  padding: 3rem 1rem 6rem;
+  background: radial-gradient(ellipse at 50% 32%, #f2dfef, transparent 70%);
+  color: #593149;
+}
+
+.card {
+  width: min(100%, 38rem);
+  padding: clamp(1.25rem, 5vw, 3rem);
+  border: 1px solid #e5cddd;
+  border-radius: 1.75rem;
+  background-color: #fffafd;
+  box-shadow: 0 18px 55px #743f651a;
+}
+
+.heading {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  text-align: center;
+}
+
+.badge {
+  display: grid;
+  width: 4rem;
+  height: 4rem;
+  place-items: center;
+  border: 1px dashed #be88a8;
+  border-radius: 50%;
+  background: #f6e6f0;
+  color: #86496d;
+}
+
+.heading h1 {
+  font-size: clamp(2rem, 5vw, 3rem);
+  line-height: 1.1;
+  color: #713753;
+}
+
+.heading p {
+  max-width: 27rem;
+  font-size: 0.9rem;
+  color: #76546b;
+}
+
+.form {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1.75rem;
+}
+
+.message {
+  width: 100%;
+  min-height: 9rem;
+  resize: vertical;
+  padding: 0.9rem 1rem;
+  border: 1px solid #d9bbcf;
+  border-radius: 1rem;
+  background: #fff;
+  font-size: 1rem;
+}
+
+.message:focus-visible {
+  outline: 2px solid #a56087;
+  outline-offset: 2px;
+}
+
+.counter {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  color: #76546b;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.form .submit {
+  height: 2.75rem;
+  justify-self: center;
+  margin-top: 0.5rem;
+  padding-inline: 2rem;
+  border-radius: 2rem;
+  background: #804262;
+  color: #fff;
+}
+
+.form .submit:hover {
+  background: #6c3451;
+}
+
+@media (min-width: 640px) {
+  .page {
+    padding-block: 3rem;
+  }
+
+  .form .submit {
+    width: 100%;
+  }
+}

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import OrderCustomer from "@/components/cms/OrderCustomer";
+import OrderPayment from "@/components/cms/OrderPayment";
 import OrderStatus from "@/components/cms/OrderStatus";
 import { display, type CmsRow } from "@/lib/cms/client";
 
@@ -37,6 +38,12 @@ export default function OrderCards({ rows, renderActions }: OrderCardsProps) {
               <dt className="text-xs text-muted-foreground">Placed</dt>
               <dd className="mt-1">
                 {display(order.created_at, "created_at")}
+              </dd>
+            </div>
+            <div className="min-w-0 basis-full">
+              <dt className="text-xs text-muted-foreground">Payment</dt>
+              <dd className="mt-1">
+                <OrderPayment payment={order.payment} />
               </dd>
             </div>
           </dl>

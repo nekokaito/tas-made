@@ -4,11 +4,11 @@
   "private": true,
   "scripts": {
     "test:auth": "bun test test/auth-validation.test.ts test/auth-api.test.mjs test/customer-avatar.test.ts test/session.test.mjs && bun test test/session-refresh.test.mjs && bun test test/customer-photo.test.mjs && node --test test/customer-signup.database.test.mjs test/session.database.test.mjs",
-    "test:catalog": "bun test test/catalog.test.mjs test/product-url.test.ts test/product-images.test.ts test/product-search-empty.test.tsx",
+    "test:catalog": "bun test test/catalog.test.mjs test/product-url.test.ts test/product-images.test.ts test/product-search-empty.test.tsx test/product-detail-status.test.tsx",
     "test:bag": "bun test test/bag-drawer.test.tsx",
     "test:loader": "bun test test/site-loader.test.tsx",
     "test:sounds": "bun test test/sound-effects.test.mjs",
-    "test:notifications": "bun test test/notification-list.test.jsx && bun test test/customer-notification-updates.test.mjs && node --test test/cms-notifications.database.test.mjs",
+    "test:notifications": "bun test test/notification-list.test.jsx test/cms-notification-badges.test.tsx && bun test test/customer-notification-updates.test.mjs && node --test test/cms-notifications.database.test.mjs",
     "test:onboarding": "bun test test/onboarding.test.ts && node --test test/customer-onboarding.database.test.mjs",
     "test:reels": "bun test test/reel-url.test.ts test/reel-feed.test.tsx test/reels-api.test.mjs && node --test test/reels.database.test.mjs",
     "test:orders": "bun test test/customer-orders.test.mjs test/checkout.test.ts test/checkout-payment.test.tsx && node --test test/customer-orders.database.test.mjs test/checkout.database.test.mjs",

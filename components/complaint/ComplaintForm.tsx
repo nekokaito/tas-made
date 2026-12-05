@@ -2,14 +2,12 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import { useMutation } from "@tanstack/react-query";
+import { CheckCircle2, MessageSquareHeart, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { authRequest } from "@/lib/auth/client";
+import styles from "./complaint-form.module.css";
 
-interface ComplaintFormProps {
-  customerId: string;
-}
-
-export default function ComplaintForm({ customerId }: ComplaintFormProps) {
+export default function ComplaintForm() {
   const [message, setMessage] = useState("");
   const submission = useRef<{ id: string; message: string } | null>(null);
   const send = useMutation({
@@ -17,7 +15,7 @@ export default function ComplaintForm({ customerId }: ComplaintFormProps) {
       authRequest("complaints", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...input, customerId }),
+        body: JSON.stringify(input),
       }),
     onSuccess: () => {
       submission.current = null;
@@ -36,27 +34,33 @@ export default function ComplaintForm({ customerId }: ComplaintFormProps) {
   }
 
   return (
-    <section className="mx-auto w-full max-w-xl px-4 py-12 sm:py-16">
-      <div className="rounded-3xl border border-[#e6d5e7] bg-white p-5 text-[#292336] sm:p-8">
-        <h1 className="text-2xl font-semibold">Send a complaint</h1>
-        <p id="complaint-help" className="mt-2 text-sm text-muted-foreground">
-          Tell us what went wrong. Include your order number if it helps.
-        </p>
-        <form onSubmit={submit} className="mt-6 space-y-3">
-          <label
-            htmlFor="complaint-message"
-            className="block text-sm font-medium"
-          >
+    <main className={styles.page} aria-labelledby="complaint-title">
+      <div className={styles.card}>
+        <div className={styles.heading}>
+          <div className={styles.badge} aria-hidden="true">
+            <MessageSquareHeart size={30} strokeWidth={1.5} />
+          </div>
+          <h1 id="complaint-title" className="loubag-font">
+            Send a complaint
+          </h1>
+          <p id="complaint-help">
+            The store team can see your name and profile picture if you’re
+            signed in. Guest complaints are anonymous.
+          </p>
+        </div>
+        <form onSubmit={submit} className={styles.form}>
+          <label htmlFor="complaint-message" className="font-semibold">
             What happened?
           </label>
           <textarea
             id="complaint-message"
-            aria-describedby="complaint-help"
-            className="w-full resize-y rounded-xl border border-[#d7c7dc] p-3 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6c4c85]"
+            aria-describedby="complaint-help complaint-limit"
+            className={styles.message}
+            placeholder="Tell us what happened…"
             value={message}
             onChange={(event) => {
               setMessage(event.target.value);
-              if (send.isSuccess) send.reset();
+              if (send.isSuccess || send.isError) send.reset();
             }}
             rows={6}
             required
@@ -64,24 +68,34 @@ export default function ComplaintForm({ customerId }: ComplaintFormProps) {
             maxLength={2000}
             disabled={send.isPending}
           />
+          <p id="complaint-limit" className={styles.counter}>
+            <span>10–2,000 characters</span>
+            <span aria-hidden="true">{message.length} / 2,000</span>
+          </p>
           {send.isError && (
             <p role="alert" className="text-sm text-red-700">
               {send.error.message}
             </p>
           )}
           {send.isSuccess && (
-            <p role="status" className="text-sm text-green-800">
+            <p
+              role="status"
+              className="flex items-center gap-2 text-sm text-green-800"
+            >
+              <CheckCircle2 size={17} aria-hidden="true" />
               Your complaint was sent to the store team.
             </p>
           )}
           <Button
             type="submit"
+            className={styles.submit}
             disabled={send.isPending || message.trim().length < 10}
           >
+            <Send aria-hidden="true" />
             {send.isPending ? "Sending…" : "Send complaint"}
           </Button>
         </form>
       </div>
-    </section>
+    </main>
   );
 }

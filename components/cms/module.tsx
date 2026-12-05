@@ -50,6 +50,8 @@ import PaymentSender from "@/components/cms/PaymentSender";
 import PaymentStatus from "@/components/cms/PaymentStatus";
 import OrderCustomer from "@/components/cms/OrderCustomer";
 import OrderCards from "@/components/cms/OrderCards";
+import OrderPayment from "@/components/cms/OrderPayment";
+import { isVerifiedPayment } from "@/lib/cms/order-receipt";
 import DownloadReceiptButton from "@/components/orders/DownloadReceiptButton";
 import OrderStatus from "@/components/cms/OrderStatus";
 import CmsMetricCards from "@/components/cms/CmsMetricCards";
@@ -101,6 +103,7 @@ const columns: Record<string, string[]> = {
     "customer_name",
     "total_amount",
     "status",
+    "payment",
     "created_at",
   ],
   payments: [
@@ -403,14 +406,11 @@ function Dashboard({ analytics = false }: { analytics?: boolean }) {
             onChange={(event) => setTo(event.target.value)}
           />
         </label>
-        <p className="basis-full text-xs text-muted-foreground">
-          Traffic and receipts default to the last 30 days. Management counts
-          show all current records.
-        </p>
+
         {query.data && (
           <p className="basis-full text-xs text-muted-foreground">
             Reporting range: {display(query.data.range.from, "created_at")} to{" "}
-            {display(query.data.range.to, "created_at")} (end exclusive).
+            {display(query.data.range.to, "created_at")}
           </p>
         )}
       </div>
@@ -423,10 +423,6 @@ function Dashboard({ analytics = false }: { analytics?: boolean }) {
       {query.data && (
         <CmsMetricCards metrics={query.data.metrics} analytics={analytics} />
       )}
-      <p className="text-xs leading-5 text-muted-foreground">
-        A browser starts a new session after 30 minutes without a page view.
-        Gross receipts total verified payments.
-      </p>
     </div>
   );
 }
@@ -525,16 +521,13 @@ export function CmsModule({
       remove?: boolean;
     }) => {
       const multipart = data instanceof FormData;
-      return cmsApi(
-        `${section}${row ? `/${row.id}` : ""}`,
-        {
-          method: remove ? "DELETE" : row ? "PATCH" : "POST",
-          ...(!multipart && {
-            headers: { "Content-Type": "application/json" },
-          }),
-          body: remove ? undefined : multipart ? data : JSON.stringify(data),
-        },
-      );
+      return cmsApi(`${section}${row ? `/${row.id}` : ""}`, {
+        method: remove ? "DELETE" : row ? "PATCH" : "POST",
+        ...(!multipart && {
+          headers: { "Content-Type": "application/json" },
+        }),
+        body: remove ? undefined : multipart ? data : JSON.stringify(data),
+      });
     },
     onSuccess: async (_result, variables) => {
       if (section === "products" && !variables.row) setProductDraft(null);
@@ -639,7 +632,7 @@ export function CmsModule({
           )}
         </Button>
       )}
-      {section === "orders" && (
+      {section === "orders" && isVerifiedPayment(record.payment) && (
         <DownloadReceiptButton orderId={record.id} scope="cms" />
       )}
       {section === "products" && (
@@ -1059,6 +1052,8 @@ export function CmsModule({
                               <OrderCustomer order={record} />
                             ) : section === "orders" && key === "status" ? (
                               <OrderStatus status={record[key]} />
+                            ) : section === "orders" && key === "payment" ? (
+                              <OrderPayment payment={record.payment} />
                             ) : key === "product_code" ? (
                               <span className="block max-w-40 break-all font-mono text-xs text-muted-foreground">
                                 {display(
