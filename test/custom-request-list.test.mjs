@@ -241,10 +241,13 @@ test("the storefront notebook shows request details and a create action", () => 
   expect(markup).toMatch(
     /<button type="button"[^>]*><svg[^>]*aria-hidden="true"[^>]*>.*?<\/svg> New request<\/button>/,
   );
+  expect(markup).not.toContain("data-button-star");
   const emptyMarkup = renderToStaticMarkup(
     createElement(CustomRequestList, { ...actions, orders: [] }),
   );
-  expect(emptyMarkup).toContain("Start a custom order");
+  expect(emptyMarkup).toMatch(
+    /<button[^>]*><span[^>]*aria-hidden="true">(?:<span data-button-star="true"><\/span>){3}<\/span><svg[^>]*>.*?<\/svg> Start a custom order<\/button>/,
+  );
   expect(emptyMarkup).not.toContain('role="list"');
 });
 

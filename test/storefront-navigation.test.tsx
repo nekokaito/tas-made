@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
   AppRouterContext,
@@ -10,6 +11,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import ForgotPasswordPage from "@/app/forgot-password/page";
 import LoginPage from "@/app/login/page";
 import SignupPage from "@/app/signup/page";
+import SparkleButton from "@/components/shared/SparkleButton";
 import BottomNav from "@/components/shared/bottom-nav";
 import Header from "@/components/shared/navbar";
 import { Providers } from "@/context/providers";
@@ -52,6 +54,20 @@ function renderNavigation(session?: Session) {
   );
 }
 
+test("the tour button keeps its accessible label and hides decorative stars", () => {
+  const markup = renderToStaticMarkup(
+    <SparkleButton className="tour-button">
+      Take the website tour
+    </SparkleButton>,
+  );
+  assert.match(markup, /^<button type="button"/);
+  assert.match(
+    markup,
+    /aria-hidden="true"[^>]*>(?:<span data-button-star="true"><\/span>){3}<\/span>/,
+  );
+  assert.match(markup, /Take the website tour<\/button>$/);
+});
+
 test("storefront navigation hides favorites and notifications for guests and pending sessions", () => {
   for (const session of [null, undefined]) {
     const markup = renderNavigation(session);
@@ -66,6 +82,23 @@ test("storefront navigation shows favorites and notifications for signed-in cust
   assert.equal(markup.match(/href="\/wishlist"/g)?.length, 2);
   assert.match(markup, /data-favorite-target="mobile"/);
   assert.match(markup, /aria-label="Notifications, 0 unread"/);
+});
+
+test("the navbar draws the profile ring only around a rendered photo", () => {
+  const css = readFileSync(
+    new URL("../components/shared/navbar.module.css", import.meta.url),
+    "utf8",
+  );
+  const avatar = css.match(/\.profileAvatar\s*\{([^}]+)\}/)?.[1] ?? "";
+  const photo =
+    css.match(/\.profileAvatar:has\(img\)\s*\{([^}]+)\}/)?.[1] ?? "";
+  assert.doesNotMatch(avatar, /\bborder(?:-radius)?:/);
+  assert.match(photo, /border: 2px solid/);
+  assert.match(photo, /border-radius: 50%/);
+  assert.match(
+    css,
+    /\.profileAvatar:not\(:has\(img\)\) \.profileArrival\s*\{\s*display: none/,
+  );
 });
 
 test("login, sign-up and password recovery use the storefront layout without an in-page wordmark", async () => {

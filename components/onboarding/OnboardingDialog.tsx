@@ -11,6 +11,7 @@ import { usePathname, useRouter } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, ArrowRight, Volume2, VolumeX, X } from "lucide-react";
+import SparkleButton from "@/components/shared/SparkleButton";
 import type { OnboardingResult } from "@/lib/onboarding";
 import OnboardingSlide from "./OnboardingSlide";
 import OnboardingTour from "./OnboardingTour";
@@ -356,27 +357,26 @@ export default function OnboardingDialog({
                             transition={buttonSpring}
                             onClick={() =>
                               phase === "guide" && onLastGuide
-                                ? finish("completed", "/products")
+                                ? finish("completed", "/custom-order")
                                 : move(1)
                             }
                           >
                             {phase === "welcome"
                               ? "Let's Get Started"
                               : onLastGuide
-                                ? "Explore TasMade"
+                                ? "Create your custom order"
                                 : "Next"}
                             <ArrowRight aria-hidden="true" />
                           </motion.button>
                         </div>
                         {phase === "guide" && onLastGuide && (
-                          <button
-                            type="button"
+                          <SparkleButton
                             className={styles.secondary}
                             disabled={locked}
                             onClick={startTour}
                           >
                             Take the website tour
-                          </button>
+                          </SparkleButton>
                         )}
                         <button
                           type="button"

@@ -1,5 +1,6 @@
 import Image from "next/image";
 import { ArrowRight, ImagePlus, PackageOpen, Plus } from "lucide-react";
+import SparkleButton from "@/components/shared/SparkleButton";
 import { statusLabel, type CustomOrder } from "@/lib/custom-orders";
 import type { Product } from "@/types/product";
 import styles from "@/components/custom-order/custom-order.module.css";
@@ -33,7 +34,6 @@ export default function CustomRequestList({
         <h2 id={headingId} className="loubag-font">
           {heading}
         </h2>
-        <p>No product requests yet.</p>
       </section>
     );
   }
@@ -50,13 +50,12 @@ export default function CustomRequestList({
         Have an idea in mind? Save a few details and a reference picture to
         start your request.
       </p>
-      <button
-        type="button"
+      <SparkleButton
         className={`${styles.primaryButton} ${styles.newRequestButton}`}
         onClick={onCreate}
       >
         <Plus size={17} aria-hidden="true" /> Start a custom order
-      </button>
+      </SparkleButton>
     </section>
   ) : (
     <section aria-labelledby={headingId}>
@@ -84,7 +83,8 @@ export default function CustomRequestList({
           const code = order.is_product_request
             ? product?.productCode
             : order.product_code;
-          const image = product?.image ||
+          const image =
+            product?.image ||
             (order.hasImage
               ? `/api/custom-orders/${order.id}/reference?size=thumbnail`
               : undefined);
@@ -117,7 +117,9 @@ export default function CustomRequestList({
                     {order.description}
                   </span>
                   <span className={styles.cardMeta}>
-                    <span className={`${styles.status} ${styles[order.status]}`}>
+                    <span
+                      className={`${styles.status} ${styles[order.status]}`}
+                    >
                       {statusLabel(order.status)}
                     </span>
                     {code && (

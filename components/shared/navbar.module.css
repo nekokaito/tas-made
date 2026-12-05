@@ -70,13 +70,22 @@
 .profileAvatar {
   position: relative;
   display: block;
+  padding: 2px;
+}
+
+.profileAvatar:has(img) {
+  padding: 0;
   border: 2px solid #945d96;
   border-radius: 50%;
 }
 
-.profileAvatar::before,
-.profileAvatar::after,
-.profileArrival {
+.profileAvatar:not(:has(img)) .profileArrival {
+  display: none;
+}
+
+.profileAvatar:has(img)::before,
+.profileAvatar:has(img)::after,
+.profileAvatar:has(img) .profileArrival {
   position: absolute;
   inset: -2px;
   border: 2px solid transparent;
@@ -89,12 +98,12 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .profileAvatar::before {
+  .profileAvatar:has(img)::before {
     animation: profile-ring-cycle 60s linear infinite;
   }
 
-  .profileArrival,
-  .profileLink:is(:hover, :focus-visible) .profileAvatar::after {
+  .profileAvatar:has(img) .profileArrival,
+  .profileLink:is(:hover, :focus-visible) .profileAvatar:has(img)::after {
     animation: profile-ring-spin 5s linear;
   }
 }
