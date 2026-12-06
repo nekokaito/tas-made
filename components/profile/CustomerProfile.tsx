@@ -69,8 +69,14 @@ export default function CustomerProfile({ customer }: CustomerProfileProps) {
           </Link>
         ))}
       </div>
-      <NotificationEmailSettings key={customer.id} customerId={customer.id} />
-      <NotificationHistory key={customer.id} customerId={customer.id} />
+      <NotificationEmailSettings
+        key={`email-settings-${customer.id}`}
+        customerId={customer.id}
+      />
+      <NotificationHistory
+        key={`notification-history-${customer.id}`}
+        customerId={customer.id}
+      />
     </main>
   );
 }

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { moderatedText } from "@/lib/moderated-text";
 import { customerEmail, customerPhone } from "@/lib/auth/schemas";
 import {
   deliveryZoneNames,
@@ -76,14 +77,41 @@ export const bangladeshDistricts = [
 
 export const deliveryDetails = z
   .object({
-    name: z.string().trim().min(1, "Enter your full name.").max(160),
+    name: moderatedText(
+      z.string().trim().min(1, "Enter your full name.").max(160),
+      "recipient name",
+    ),
     phone: customerPhone,
     email: customerEmail,
-    address: z.string().trim().min(1, "Enter your delivery address.").max(500),
+    streetAddress: moderatedText(
+      z.string().trim().min(1, "Enter your street address.").max(500),
+      "street address",
+    ),
+    city: moderatedText(
+      z
+        .string()
+        .trim()
+        .min(1, "Enter your city.")
+        .max(100)
+        .regex(/^[^\r\n]+$/, "Enter your city on one line."),
+      "city",
+    ),
+    zipCode: z
+      .string()
+      .trim()
+      .regex(/^[0-9০-৯]{4}$/, "Enter a 4-digit ZIP code."),
     zone: z.enum(deliveryZoneNames),
     district: z.string().optional(),
   })
-  .superRefine(({ zone, district }, context) => {
+  .superRefine((delivery, context) => {
+    const { zone, district } = delivery;
+    if (formatDeliveryAddress(delivery).length > 500) {
+      context.addIssue({
+        code: "custom",
+        path: ["streetAddress"],
+        message: "Shorten your street address so the full address fits.",
+      });
+    }
     if (
       zone === "outside" &&
       !bangladeshDistricts.some((name) => name === district)
@@ -99,6 +127,17 @@ export const deliveryDetails = z
     ...data,
     district: data.zone === "inside" ? undefined : data.district,
   }));
+
+export function formatDeliveryAddress({
+  streetAddress,
+  city,
+  zipCode,
+}: Pick<
+  z.output<typeof deliveryDetails>,
+  "streetAddress" | "city" | "zipCode"
+>) {
+  return `${streetAddress}\n${city} – ${zipCode}`;
+}
 
 export function checkoutBill(
   subtotal: number,

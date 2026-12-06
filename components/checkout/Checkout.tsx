@@ -13,6 +13,7 @@ import {
   bangladeshDistricts,
   checkoutBill,
   deliveryDetails,
+  formatDeliveryAddress,
 } from "@/lib/checkout";
 import {
   formatCheckoutPrice as formatPrice,
@@ -150,13 +151,32 @@ export default function Checkout({
               />
             </label>
             <label className={styles.wide}>
-              Delivery address
+              Street address
               <textarea
-                name="address"
+                name="streetAddress"
                 autoComplete="shipping street-address"
                 placeholder="House or flat, road, and area"
                 rows={3}
                 maxLength={500}
+                required
+              />
+            </label>
+            <label>
+              City
+              <Input
+                name="city"
+                autoComplete="shipping address-level2"
+                maxLength={100}
+                required
+              />
+            </label>
+            <label>
+              ZIP code
+              <Input
+                name="zipCode"
+                autoComplete="shipping postal-code"
+                inputMode="numeric"
+                maxLength={4}
                 required
               />
             </label>
@@ -190,7 +210,7 @@ export default function Checkout({
               District
               <select
                 name="district"
-                autoComplete="shipping address-level2"
+                autoComplete="shipping address-level1"
                 value={district}
                 onChange={(event) => setDistrict(event.target.value)}
                 required
@@ -224,7 +244,7 @@ export default function Checkout({
               <p>{review.email}</p>
             </div>
             <div>
-              <p className={styles.address}>{review.address}</p>
+              <p className={styles.address}>{formatDeliveryAddress(review)}</p>
               <p>
                 {[review.district, deliveryZones[review.zone]]
                   .filter(Boolean)

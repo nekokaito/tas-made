@@ -334,19 +334,27 @@ test("product text limits apply to database writes", async () => {
   ).rows[0];
   await db.query(
     "update public.products set name=$2,description=$3 where id=$1",
-    [product, "n".repeat(28), "d".repeat(124)],
+    [
+      product,
+      "Handcrafted pink crochet cat",
+      "Soft cotton yarn with embroidered details and a handwoven scarf. "
+        .repeat(2)
+        .slice(0, 124),
+    ],
   );
   await assert.rejects(
     db.query("update public.products set name=$2 where id=$1", [
       product,
-      "n".repeat(29),
+      "Handcrafted pink crochet cats",
     ]),
     { code: "23514" },
   );
   await assert.rejects(
     db.query("update public.products set description=$2 where id=$1", [
       product,
-      "d".repeat(125),
+      "Soft cotton yarn with embroidered details and a handwoven scarf. "
+        .repeat(2)
+        .slice(0, 125),
     ]),
     { code: "23514" },
   );
@@ -751,5 +759,31 @@ test("terminal rejection reasons cannot be null even in trusted imports", async 
       [payment],
     ),
     { code: "23514" },
+  );
+});
+test("database rejects spam complaints and product edits", async () => {
+  for (const message of [
+    "aaaaaaaaaaaa",
+    "abcabcabcabc",
+    "Stop stop stop stop",
+    "QWERTY",
+    "That was ＦＵＣＫ",
+    "১২ বোকাচোদা রোড",
+  ]) {
+    await assert.rejects(
+      db.query("insert into public.customer_complaints(message) values ($1)", [
+        message,
+      ]),
+      {
+        code: "23514",
+        message: /repeated text|keyboard spam|inappropriate language/,
+      },
+    );
+  }
+  await assert.rejects(
+    db.query("update public.products set tags = array['shit'] where id=$1", [
+      product,
+    ]),
+    { code: "23514", message: /inappropriate language/ },
   );
 });

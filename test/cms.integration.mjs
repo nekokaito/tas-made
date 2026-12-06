@@ -609,6 +609,8 @@ try {
   const login = await request("/cms/login");
   assert.equal(login.status, 200);
   const html = await login.text();
+  assert.match(html, /<h1[^>]*>Admin sign in<\/h1>/);
+  assert.match(html, /alt="Tas Made"/);
   assert.match(html, /type="email"/);
   assert.doesNotMatch(html, /CMS_PASSWORD/);
   for (const section of [
@@ -727,6 +729,11 @@ try {
     ).status,
     400,
   );
+  const spamComplaint = await request("/api/auth/complaints", "POST", {
+    ...body, message: "spam spam spam spam",
+  });
+  assert.equal(spamComplaint.status, 400);
+  assert.match((await spamComplaint.json()).error, /keyboard spam/);
   assert.equal(
     (await request("/api/auth/complaints", "POST", body)).status,
     200,

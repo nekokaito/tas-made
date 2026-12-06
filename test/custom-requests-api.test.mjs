@@ -281,6 +281,10 @@ test("submissions validate fields and reject customer-controlled prices and stat
       "Add a reference picture before sending your request.",
     );
   }
+  const spam = await POST(submit({ description: "qwerty qwerty qwerty qwerty" }, new File([png], "reference.png")));
+  expect(spam.status).toBe(400);
+  expect((await spam.json()).error).toContain("request description");
+  expect(uploads).toEqual([]);
   for (const input of [
     { title: " " },
     { description: "Short" },

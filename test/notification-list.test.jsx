@@ -5,6 +5,9 @@ import { mock } from "bun:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import CustomRequestPage from "@/app/custom-order/[productCode]/page";
+import CustomerProfile from "@/components/profile/CustomerProfile";
+import NotificationEmailSettings from "@/components/profile/NotificationEmailSettings";
+import NotificationHistory from "@/components/profile/NotificationHistory";
 import BottomNav from "@/components/shared/bottom-nav";
 import Header from "@/components/shared/navbar";
 import NotificationBell from "@/components/shared/NotificationBell";
@@ -15,6 +18,22 @@ mock.module("next/navigation", () => ({
   usePathname,
   useRouter: () => ({ push: mock() }),
 }));
+
+test("profile notification panels have distinct keys and reset on account changes", () => {
+  const notificationKeys = (id) =>
+    CustomerProfile({ customer: { id, created_at: "2026-12-01" } })
+      .props.children.filter(
+        ({ type }) =>
+          type === NotificationEmailSettings || type === NotificationHistory,
+      )
+      .map(({ key }) => key);
+
+  const keys = notificationKeys("customer-1");
+  assert.equal(new Set(keys).size, 2);
+  assert.ok(keys.every(Boolean));
+  assert.deepEqual(notificationKeys("customer-1"), keys);
+  assert.ok(notificationKeys("customer-2").every((key) => !keys.includes(key)));
+});
 
 test("the navbar identifies Profile as the current page when entered", () => {
   const cache = new QueryClient();

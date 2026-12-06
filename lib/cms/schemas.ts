@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { moderatedText } from "@/lib/moderated-text";
 
 export const money = z
   .number()
@@ -10,38 +11,46 @@ export const money = z
     "Use at most two decimal places.",
   );
 const name = z.string().trim().min(1).max(160);
-const note = z.string().trim().max(5000).default("");
+const note = moderatedText(z.string().trim().max(5000), "note").default("");
 export const PRODUCT_NAME_MAX_LENGTH = 28;
 export const PRODUCT_DESCRIPTION_MAX_LENGTH = 124;
 export const uuid = z.string().uuid();
 export const categoryInput = z
   .object({
-    name,
-    slug: z
-      .string()
-      .trim()
-      .min(1)
-      .max(180)
-      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+    name: moderatedText(name, "category name"),
+    slug: moderatedText(
+      z
+        .string()
+        .trim()
+        .min(1)
+        .max(180)
+        .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+      "category slug",
+    ),
   })
   .strict();
 export const productInput = z
   .object({
-    name: name.max(
-      PRODUCT_NAME_MAX_LENGTH,
-      "Product name must be 28 characters or fewer.",
+    name: moderatedText(
+      name.max(
+        PRODUCT_NAME_MAX_LENGTH,
+        "Product name must be 28 characters or fewer.",
+      ),
+      "product name",
     ),
     category_id: uuid,
-    description: z
-      .string()
-      .trim()
-      .max(
-        PRODUCT_DESCRIPTION_MAX_LENGTH,
-        "Product description must be 124 characters or fewer.",
-      )
-      .default(""),
+    description: moderatedText(
+      z
+        .string()
+        .trim()
+        .max(
+          PRODUCT_DESCRIPTION_MAX_LENGTH,
+          "Product description must be 124 characters or fewer.",
+        ),
+      "description",
+    ).default(""),
     tags: z
-      .array(z.string().trim().min(1).max(40))
+      .array(moderatedText(z.string().trim().min(1).max(40), "tag"))
       .max(20)
       .transform((tags) => [
         ...new Map(tags.map((tag) => [tag.toLowerCase(), tag])).values(),
@@ -100,7 +109,7 @@ export const paymentInput = z
 export const paymentMethodInput = z
   .object({
     provider: z.enum(["bkash", "nagad"]),
-    account_name: name,
+    account_name: moderatedText(name, "account name"),
     account_number: z
       .string()
       .regex(
@@ -112,7 +121,10 @@ export const paymentMethodInput = z
   })
   .strict();
 export const profileInput = z
-  .object({ name, phone: z.string().trim().max(30) })
+  .object({
+    name: moderatedText(name, "profile name"),
+    phone: z.string().trim().max(30),
+  })
   .strict();
 export const loginInput = z
   .object({

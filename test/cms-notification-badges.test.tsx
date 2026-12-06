@@ -7,6 +7,7 @@ import {
 } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { PathnameContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import { renderToStaticMarkup } from "react-dom/server";
+import CmsNotificationEmailSettings from "@/components/cms/CmsNotificationEmailSettings";
 import CmsUnreadBadge from "@/components/cms/CmsUnreadBadge";
 import { CmsShell } from "@/components/cms/shell";
 
@@ -63,4 +64,24 @@ test("the mobile Alerts tab and header bell use the same unread total", () => {
   assert.match(nav, /href="\/cms\/orders"[^>]*>.*?3 unread.*?Orders<\/a>/);
   assert.doesNotMatch(nav, /href="\/cms\/products"/);
   assert.match(markup, /href="\/cms\/products"/);
+});
+
+test("email settings show the saved address without delivery diagnostics", () => {
+  const client = new QueryClient();
+  client.setQueryData(["cms", "additional", "notification-email", ""], {
+    email: "alerts@example.invalid",
+    configured: true,
+    pending: 4,
+    failed: 0,
+    lastSentAt: "2026-12-06T11:52:00Z",
+    lastError: "Check the Gmail authorization for the CMS sender.",
+  });
+  const markup = renderToStaticMarkup(
+    <QueryClientProvider client={client}>
+      <CmsNotificationEmailSettings />
+    </QueryClientProvider>,
+  );
+  assert.match(markup, /alerts@example.invalid/);
+  assert.match(markup, /Save notification email/);
+  assert.doesNotMatch(markup, /queued|failed|Last accepted|Gmail authorization|Refresh status/i);
 });

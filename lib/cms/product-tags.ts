@@ -10,7 +10,9 @@ export function commitProductTags(tags: string[], input: string) {
     return {
       tags,
       input,
-      error: "Use up to 20 tags, each at most 40 characters.",
+      error:
+        result.error.issues.find((issue) => issue.code === "custom")?.message ??
+        "Use up to 20 tags, each at most 40 characters.",
     };
   return { tags: result.data, input: "", error: "" };
 }

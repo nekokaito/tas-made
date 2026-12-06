@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CmsAdminId } from "@/hooks/useCmsNotifications";
-import { cmsApi, display } from "@/lib/cms/client";
+import { cmsApi } from "@/lib/cms/client";
 import type { CmsNotificationEmailSettings as EmailSettings } from "@/lib/cms/notification-email";
 
 export default function CmsNotificationEmailSettings() {
@@ -93,20 +93,6 @@ export default function CmsNotificationEmailSettings() {
               save an address.
             </p>
           )}
-          {current.email && (
-            <div className="space-y-1 text-sm text-muted-foreground">
-              <p>
-                {current.pending} queued · {current.failed} failed
-              </p>
-              {current.lastSentAt && (
-                <p>
-                  Last accepted by email provider:{" "}
-                  {display(current.lastSentAt, "created_at")}
-                </p>
-              )}
-              {current.lastError && <p>{current.lastError}</p>}
-            </div>
-          )}
           {save.error && (
             <p role="alert" className="text-sm text-red-700">
               {save.error.message}
@@ -120,16 +106,6 @@ export default function CmsNotificationEmailSettings() {
             </p>
           )}
           <div className="flex flex-wrap items-center justify-end gap-3 border-t pt-4">
-            {current.email && (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={settings.isFetching || save.isPending}
-                onClick={() => void settings.refetch()}
-              >
-                Refresh status
-              </Button>
-            )}
             <Button
               type="submit"
               disabled={save.isPending || settings.isFetching}

@@ -22,7 +22,7 @@ test("checkout creates an order and reserves stock only when bKash details are s
     name: "Customer",
     phone: "01700000009",
     email: "checkout@example.invalid",
-    address: "10 Example Rd",
+    address: "10 Example Rd\nDhaka – 1205",
     zone: "outside",
     district: "Dhaka",
   };
@@ -249,6 +249,14 @@ test("checkout creates an order and reserves stock only when bKash details are s
     );
     assert.equal((await status(order, customer)).account.active, false);
     assert.equal((await pay(order, customer)).rows[0].id, submission);
+    const { rows } = await db.query(
+      "select delivery_address from public.orders where id = $1",
+      [order],
+    );
+    assert.match(
+      rows[0].delivery_address,
+      /^10 Example Rd\nDhaka – 1205\nDhaka/,
+    );
     assert.equal(
       (await pay(order, customer, randomUUID(), "01800000000", "TRX123"))
         .rows[0].id,

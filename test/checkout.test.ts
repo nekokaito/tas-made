@@ -4,6 +4,7 @@ import {
   bangladeshDistricts,
   checkoutBill,
   deliveryDetails,
+  formatDeliveryAddress,
 } from "@/lib/checkout";
 import { checkoutPayment, checkoutReturnPath } from "@/lib/checkout-payment";
 import { deliveryRateSettings } from "@/lib/delivery-rates";
@@ -12,7 +13,9 @@ const delivery = {
   name: "  Tas Customer  ",
   phone: "+880 1712-345678",
   email: "customer@example.com",
-  address: "  10 Road, Block A  ",
+  streetAddress: "  10 Road, Block A  ",
+  city: " Dhaka ",
+  zipCode: " 1205 ",
 };
 
 test("bKash details normalize retry inputs and checkout login accepts only order IDs", () => {
@@ -82,14 +85,22 @@ test("the delivery review validates editable contact details and requires a dist
   assert.deepEqual(deliveryDetails.parse({ ...outside, district: "Dhaka" }), {
     ...outside,
     name: "Tas Customer",
-    address: "10 Road, Block A",
+    streetAddress: "10 Road, Block A",
+    city: "Dhaka",
+    zipCode: "1205",
     district: "Dhaka",
   });
   const inside = { ...delivery, zone: "inside" };
   assert.equal(deliveryDetails.parse(inside).district, undefined);
   for (const invalid of [
     { name: " " },
-    { address: " " },
+    { streetAddress: " " },
+    { city: " " },
+    { city: "qwerty" },
+    { zipCode: "" },
+    { zipCode: "120" },
+    { zipCode: "12345" },
+    { zipCode: "ABCD" },
     { phone: "abc" },
     { email: "invalid" },
     { zone: "unknown" },
@@ -97,6 +108,57 @@ test("the delivery review validates editable contact details and requires a dist
     assert.equal(
       deliveryDetails.safeParse({ ...inside, ...invalid }).success,
       false,
+    );
+  }
+});
+test("delivery formats the validated street, city and ZIP code for the saved order", () => {
+  const input = { ...delivery, zone: "inside", city: "ঢাকা", zipCode: "১২০৫" };
+  assert.equal(
+    formatDeliveryAddress(deliveryDetails.parse(input)),
+    "10 Road, Block A\nঢাকা – ১২০৫",
+  );
+  assert.equal(
+    deliveryDetails.safeParse({
+      ...input,
+      streetAddress: "Building ".repeat(55),
+    }).success,
+    false,
+  );
+});
+test("delivery rejects spam and whole-word profanity while preserving real addresses", () => {
+  for (const address of [
+    "Road aaaaaa",
+    "haHAHAha",
+    "qwertyuiop",
+    "road road road road",
+    "Road ＦＵＣＫ",
+    "১২ বোকাচোদা রোড",
+    "!!!!!!",
+    "999999",
+  ]) {
+    assert.equal(
+      deliveryDetails.safeParse({
+        ...delivery,
+        streetAddress: address,
+        zone: "inside",
+      }).success,
+      false,
+      address,
+    );
+  }
+  for (const address of [
+    "বাড়ি ১২, রোড ৩, ঢাকা",
+    "12 Scunthorpe Road, Flat 4B",
+    "Call 01700000000 on arrival",
+  ]) {
+    assert.equal(
+      deliveryDetails.safeParse({
+        ...delivery,
+        streetAddress: address,
+        zone: "inside",
+      }).success,
+      true,
+      address,
     );
   }
 });

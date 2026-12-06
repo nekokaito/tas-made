@@ -1,15 +1,19 @@
 import { z } from "zod";
+import { moderatedText } from "@/lib/moderated-text";
 import { authEndpoint, AuthError, readJson, sameOrigin } from "@/lib/auth/http";
 import { createClient } from "@/lib/supabase/server";
 
 const complaintInput = z
   .object({
     id: z.string().uuid(),
-    message: z
-      .string()
-      .trim()
-      .min(10, "Describe the issue in at least 10 characters.")
-      .max(2000),
+    message: moderatedText(
+      z
+        .string()
+        .trim()
+        .min(10, "Describe the issue in at least 10 characters.")
+        .max(2000),
+      "complaint",
+    ),
   })
   .strict();
 

@@ -6,13 +6,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cmsApi } from "@/lib/cms/client";
 
+const inputStyle =
+  "mt-2 h-12 rounded-md border-[#c6b8b6] bg-[#fffdf9] px-3.5 text-base focus-visible:ring-[#813e58]";
+
 export default function CmsLoginForm() {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   return (
     <form
-      className="mt-6 space-y-4"
+      className="mt-6 border-t border-[#d7cac5] pt-6 md:mt-8 md:pt-8"
       onSubmit={async (event) => {
         event.preventDefault();
         const form = new FormData(event.currentTarget);
@@ -35,10 +38,11 @@ export default function CmsLoginForm() {
         }
       }}
     >
-      <fieldset disabled={busy} className="space-y-4">
-        <label className="block space-y-2 text-sm font-medium">
-          Email
+      <fieldset disabled={busy} className="space-y-5">
+        <label className="block text-sm font-semibold">
+          Email address
           <Input
+            className={inputStyle}
             name="email"
             type="email"
             required
@@ -46,9 +50,10 @@ export default function CmsLoginForm() {
             maxLength={254}
           />
         </label>
-        <label className="block space-y-2 text-sm font-medium">
+        <label className="block text-sm font-semibold">
           Password
           <Input
+            className={inputStyle}
             name="password"
             type="password"
             required
@@ -61,7 +66,11 @@ export default function CmsLoginForm() {
             {error}
           </p>
         )}
-        <Button className="w-full" disabled={busy}>
+        <Button
+          type="submit"
+          className="mt-2 h-12 w-full rounded-md bg-[#6c2844] text-base font-semibold hover:bg-[#532036] focus-visible:ring-[#813e58]"
+          disabled={busy}
+        >
           {busy ? "Signing in…" : "Sign in"}
         </Button>
       </fieldset>

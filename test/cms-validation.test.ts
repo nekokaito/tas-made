@@ -23,22 +23,36 @@ test("product text accepts the exact limits and rejects longer input", () => {
   assert.equal(
     productInput.safeParse({
       ...product,
-      name: "n".repeat(28),
-      description: "d".repeat(124),
+      name: "Handcrafted pink crochet cat",
+      description:
+        "Soft cotton yarn with embroidered details and a handwoven scarf. "
+          .repeat(2)
+          .slice(0, 124),
     }).success,
     true,
   );
   assert.equal(
-    productInput.safeParse({ ...product, name: "n".repeat(29) }).success,
+    productInput.safeParse({
+      ...product,
+      name: "Handcrafted pink crochet cats",
+    }).success,
     false,
   );
   assert.equal(
-    productInput.safeParse({ ...product, description: "d".repeat(125) })
-      .success,
+    productInput.safeParse({
+      ...product,
+      description:
+        "Soft cotton yarn with embroidered details and a handwoven scarf. "
+          .repeat(2)
+          .slice(0, 125),
+    }).success,
     false,
   );
   assert.equal(
-    categoryInput.safeParse({ name: "n".repeat(29), slug: "category" }).success,
+    categoryInput.safeParse({
+      name: "Handcrafted pink crochet cats",
+      slug: "category",
+    }).success,
     true,
   );
 });
@@ -116,4 +130,24 @@ test("date ranges use inclusive Dhaka calendar dates with an exclusive end", () 
   ]) {
     assert.throws(() => dateRange(new URLSearchParams(range)));
   }
+});
+test("CMS rejects moderated product text and review notes", () => {
+  for (const change of [
+    { name: "qwerty" },
+    { description: "Spam spam spam spam" },
+    { tags: ["fuck"] },
+  ]) {
+    assert.equal(
+      productInput.safeParse({ ...product, ...change }).success,
+      false,
+    );
+  }
+  assert.equal(
+    quoteInput.safeParse({
+      status: "rejected",
+      quoted_price: null,
+      admin_note: "!!!!!!!",
+    }).success,
+    false,
+  );
 });
