@@ -193,6 +193,8 @@
   padding: 0 20px 17px;
   text-align: center;
   color: #84667d;
+  --font-paragraph: var(--font-nunito), system-ui, sans-serif;
+  font-family: var(--font-nunito), system-ui, sans-serif;
   font-size: 10px;
   letter-spacing: 0.04em;
 }

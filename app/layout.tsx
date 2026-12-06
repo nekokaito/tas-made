@@ -58,6 +58,11 @@ export const metadata: Metadata = {
   title: "Tas Made",
   verification: { google: "7mn4b8A4I3TJW-5FCfc1fuCaBDDshIynbYV8MUVPPh4" },
   description: "High-quality & heartfelt\nMade to last, stitched with care",
+  icons: {
+    icon: "/tas-logo.png",
+    shortcut: "/tas-logo.png",
+    apple: "/tas-logo.png",
+  },
 };
 
 export default async function RootLayout({

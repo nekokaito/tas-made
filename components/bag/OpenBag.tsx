@@ -11,5 +11,5 @@ export default function OpenBag() {
     open();
     router.replace("/products");
   }, [open, router]);
-  return null;
+  return <div className="min-h-dvh" data-page-loading="" aria-hidden="true" />;
 }

@@ -157,6 +157,12 @@ body:has(> .site-content) > footer {
   flex-shrink: 0;
 }
 
+/* Keep the footer from flashing into view while a route transition renders app/loading.tsx. */
+body:has([data-page-loading]) > footer {
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .site-content {
   flex: 1 0 auto;
   min-width: 0;
@@ -220,6 +226,10 @@ body:has(> .site-content) > footer {
 
 .loubag-font {
   font-family: var(--font-loubag), system-ui, sans-serif;
+}
+
+.nunito-font {
+  font-family: var(--font-nunito), system-ui, sans-serif;
 }
 
 /*

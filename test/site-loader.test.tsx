@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import NewArrivals from "@/components/home/new-arrivals";
+import Loading from "../app/loading";
 import SiteLoader from "../components/shared/site-loader";
 import CatalogState from "../components/products/catalog-state";
 import type { useCatalog } from "@/hooks/useCatalog";
@@ -114,4 +115,20 @@ test("the homepage covers the first catalog load with a solid viewport loader", 
   const settled = render();
   assert.doesNotMatch(settled, /Loading the homepage…/);
   assert.match(settled, /New products are coming soon/);
+});
+
+test("route loading reserves viewport height and keeps the footer hidden during transitions", () => {
+  const markup = renderToStaticMarkup(<Loading />);
+  assert.match(markup, /class="min-h-dvh"/);
+  assert.match(markup, /data-page-loading/);
+  assert.match(markup, /Loading page/);
+
+  const css = readFileSync(
+    new URL("../app/globals.css", import.meta.url),
+    "utf8",
+  );
+  assert.match(
+    css,
+    /body:has\(\[data-page-loading\]\)\s*>\s*footer\s*\{[^}]*visibility:\s*hidden/,
+  );
 });

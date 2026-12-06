@@ -22,6 +22,7 @@ import {
   useCmsNotificationSummary,
   useCmsNotificationUpdates,
 } from "@/hooks/useCmsNotifications";
+import { useDocumentTitleCount } from "@/hooks/useDocumentTitleCount";
 import { cmsApi, labels } from "@/lib/cms/client";
 import { cmsSectionIcons } from "@/lib/cms/section-icons";
 import { CmsProfileContext, type CmsAdminProfile } from "@/hooks/useCmsProfile";
@@ -53,6 +54,7 @@ export function CmsShell({
   const summary = useCmsNotificationSummary(adminId);
   useCmsNotificationUpdates(adminId, summary.data);
   const counts: Partial<Record<string, number>> = summary.data?.counts ?? {};
+  useDocumentTitleCount(counts.notifications);
   const currentSection = pathname.split("/")[2] || "dashboard";
   const storefrontLink = (
     <Link

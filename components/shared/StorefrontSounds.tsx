@@ -3,6 +3,8 @@
 import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCustomerSession } from "@/hooks/useCustomerSession";
+import { useDocumentTitleCount } from "@/hooks/useDocumentTitleCount";
+import { useNotifications } from "@/hooks/useNotifications";
 import { subscribeToCustomerNotifications } from "@/lib/customer-notification-updates";
 import {
   playSoundEffect,
@@ -19,6 +21,8 @@ const disabled = ':disabled, [aria-disabled="true"], [inert]';
 export default function StorefrontSounds() {
   const cache = useQueryClient();
   const customerId = useCustomerSession().data?.customer.id;
+  const unreadNotifications = useNotifications(customerId, "unread", 1);
+  useDocumentTitleCount(unreadNotifications.data?.count);
 
   useEffect(() => {
     if (!customerId) return;
