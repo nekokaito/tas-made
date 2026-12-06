@@ -88,15 +88,14 @@ test("orders, payments, requests, and quote responses reach every admin with ind
   assert.deepEqual(
     rows.map(({ kind, record_id }) => [kind, record_id]),
     [
-      ["customer", customer],
       ["order", order.id],
       ["payment", payment.id],
       ["custom_request", request.id],
       ["quote_response", request.id],
     ],
   );
-  assert.match(rows[1].message, /Customer placed order TAS-TEST/);
-  assert.doesNotMatch(rows[2].message, /private-transaction-id/);
+  assert.match(rows[0].message, /Customer placed order TAS-TEST/);
+  assert.doesNotMatch(rows[1].message, /private-transaction-id/);
   assert.deepEqual((await actor(customer, inboxSql)).rows, []);
   assert.deepEqual((await summary(customer)).counts, {
     notifications: 0,
@@ -111,16 +110,16 @@ test("orders, payments, requests, and quote responses reach every admin with ind
   await actor(
     admin,
     "update public.cms_notifications set is_read=true where id in ($1,$2)",
-    [rows[1].id, otherInbox[1].id],
+    [rows[0].id, otherInbox[0].id],
   );
   assert.deepEqual((await summary(admin)).counts, {
-    notifications: 4,
+    notifications: 3,
     orders: 0,
     "custom-orders": 1,
     payments: 1,
   });
   assert.deepEqual((await summary(otherAdmin)).counts, {
-    notifications: 5,
+    notifications: 4,
     orders: 1,
     "custom-orders": 1,
     payments: 1,
@@ -129,7 +128,7 @@ test("orders, payments, requests, and quote responses reach every admin with ind
     actor(
       admin,
       "update public.cms_notifications set is_read=false where id=$1",
-      [rows[1].id],
+      [rows[0].id],
     ),
     { code: "42501" },
   );
@@ -137,7 +136,7 @@ test("orders, payments, requests, and quote responses reach every admin with ind
     actor(
       admin,
       "update public.cms_notifications set message='edited' where id=$1",
-      [rows[1].id],
+      [rows[0].id],
     ),
     { code: "42501" },
   );
@@ -145,6 +144,60 @@ test("orders, payments, requests, and quote responses reach every admin with ind
     actor(customer, "insert into public.cms_notifications default values"),
     { code: "42501" },
   );
+});
+
+test("new customers joining via signup or Google sign-in do not notify CMS admins", async () => {
+  const emailCustomer = "00000000-0000-4000-8000-000000000021";
+  const googleCustomer = "00000000-0000-4000-8000-000000000022";
+  const before = (
+    await db.query(
+      "select count(*)::int as count from public.cms_notifications",
+    )
+  ).rows[0].count;
+
+  await db.query(
+    `insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data)
+     values ($1,'email-join@local.invalid',now(),$2::jsonb)`,
+    [
+      emailCustomer,
+      JSON.stringify({
+        customer_signup: "true",
+        name: "Email Joiner",
+        phone: "01700000021",
+      }),
+    ],
+  );
+  await db.query(
+    "insert into auth.users(id,email,email_confirmed_at) values ($1,'google-join@local.invalid',now())",
+    [googleCustomer],
+  );
+  await db.query(
+    `insert into auth.identities(user_id,provider,identity_data)
+     values ($1,'google',$2::jsonb)`,
+    [
+      googleCustomer,
+      JSON.stringify({
+        email: "google-join@local.invalid",
+        email_verified: true,
+        name: "Google Joiner",
+      }),
+    ],
+  );
+
+  const customers = (
+    await db.query("select id from public.users where id in ($1,$2)", [
+      emailCustomer,
+      googleCustomer,
+    ])
+  ).rows;
+  assert.equal(customers.length, 2);
+
+  const after = (
+    await db.query(
+      "select count(*)::int as count from public.cms_notifications",
+    )
+  ).rows[0].count;
+  assert.equal(after, before);
 });
 
 test("a signed-in complaint is delivered once and shows the customer profile only to admins", async () => {
