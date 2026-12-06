@@ -35,7 +35,11 @@ export function POST(request: Request) {
     const database = createClient<Database>(url, config.supabaseSecret, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
-    const claim = await database.rpc("cms_claim_notification_email");
+    const claim = await database.rpc(
+      config.provider === "gmail"
+        ? "cms_claim_gmail_notification_email"
+        : "cms_claim_notification_email",
+    );
     checkDatabase(claim.error);
     if (claim.data === null) return { processed: false };
     const job = notificationEmailJob.parse(claim.data);

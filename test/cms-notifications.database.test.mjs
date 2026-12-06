@@ -265,6 +265,8 @@ test("email delivery is opt-in and the worker exclusively claims, retries, and f
     });
   const claim = () =>
     worker("select public.cms_claim_notification_email() as data");
+  const claimGmail = () =>
+    worker("select public.cms_claim_gmail_notification_email() as data");
   const settle = (job, outcome) =>
     worker(
       "select public.cms_finish_notification_email($1,$2,$3,120,$4) as data",
@@ -292,6 +294,10 @@ test("email delivery is opt-in and the worker exclusively claims, retries, and f
   await assert.rejects(save(admin, "not-an-inbox"), /check constraint/i);
   await assert.rejects(
     actor(admin, "select public.cms_claim_notification_email()"),
+    /permission denied/i,
+  );
+  await assert.rejects(
+    actor(admin, "select public.cms_claim_gmail_notification_email()"),
     /permission denied/i,
   );
   await assert.rejects(
@@ -351,6 +357,22 @@ test("email delivery is opt-in and the worker exclusively claims, retries, and f
   assert.equal(await claim(), null);
   assert.equal((await read(admin)).rows[0].data.failed, 1);
 
+  const interrupted = await addAlert(admin);
+  const gmailJob = await claimGmail();
+  assert.equal(gmailJob.id, interrupted);
+  assert.equal(gmailJob.email, "alerts@example.com");
+  await db.query(
+    "update private.cms_notification_email_queue set next_attempt_at = now() where notification_id = $1",
+    [interrupted],
+  );
+  assert.equal(await claimGmail(), null);
+  const interruptedSettings = (await read(admin)).rows[0].data;
+  assert.equal(interruptedSettings.failed, 2);
+  assert.match(
+    interruptedSettings.lastError,
+    /Previous email delivery could not be confirmed/,
+  );
+
   const pending = await addAlert(admin);
   assert.equal(
     (await save(admin, "alerts@example.com")).rows[0].data.pending,
@@ -370,5 +392,5 @@ test("email delivery is opt-in and the worker exclusively claims, retries, and f
   );
   await save(admin, null);
   await addAlert(admin);
-  assert.equal(await claim(), null);
+  assert.equal(await claimGmail(), null);
 });

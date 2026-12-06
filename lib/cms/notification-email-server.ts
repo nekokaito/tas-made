@@ -1,5 +1,9 @@
 import "server-only";
 import { z } from "zod";
+import {
+  sendGmailNotification,
+  type EmailOutcome,
+} from "@/lib/cms/gmail-notification-email";
 import { cmsNotificationSection } from "@/lib/cms/notifications";
 
 const emailAddress = z
@@ -19,25 +23,40 @@ export const notificationEmailStatus = z.object({
   lastError: z.string().nullable(),
 });
 
+const notificationConfig = z
+  .object({
+    workerSecret: z.string().min(32),
+    supabaseSecret: z.string().min(1),
+    from: emailAddress,
+    origin: z
+      .string()
+      .url()
+      .refine((url) => /^https?:\/\//.test(url)),
+  })
+  .and(
+    z.discriminatedUnion("provider", [
+      z.object({ provider: z.literal("resend"), resendKey: z.string().min(1) }),
+      z.object({
+        provider: z.literal("gmail"),
+        clientId: z.string().trim().min(1),
+        clientSecret: z.string().trim().min(1),
+        refreshToken: z.string().trim().min(1),
+      }),
+    ]),
+  );
+
 export function notificationEmailConfig() {
-  const config = z
-    .object({
-      workerSecret: z.string().min(32),
-      supabaseSecret: z.string().min(1),
-      resendKey: z.string().min(1),
-      from: emailAddress,
-      origin: z
-        .string()
-        .url()
-        .refine((url) => /^https?:\/\//.test(url)),
-    })
-    .safeParse({
-      workerSecret: process.env.CMS_NOTIFICATION_EMAIL_WORKER_SECRET,
-      supabaseSecret: process.env.SUPABASE_SECRET_KEY,
-      resendKey: process.env.RESEND_API_KEY,
-      from: process.env.CMS_NOTIFICATION_FROM_EMAIL,
-      origin: process.env.CMS_NOTIFICATION_EMAIL_SITE_URL,
-    });
+  const config = notificationConfig.safeParse({
+    workerSecret: process.env.CMS_NOTIFICATION_EMAIL_WORKER_SECRET,
+    supabaseSecret: process.env.SUPABASE_SECRET_KEY,
+    provider: process.env.CMS_NOTIFICATION_EMAIL_PROVIDER ?? "resend",
+    resendKey: process.env.RESEND_API_KEY,
+    from: process.env.CMS_NOTIFICATION_FROM_EMAIL,
+    origin: process.env.CMS_NOTIFICATION_EMAIL_SITE_URL,
+    clientId: process.env.CMS_NOTIFICATION_GMAIL_CLIENT_ID,
+    clientSecret: process.env.CMS_NOTIFICATION_GMAIL_CLIENT_SECRET,
+    refreshToken: process.env.CMS_NOTIFICATION_GMAIL_REFRESH_TOKEN,
+  });
   return config.success ? config.data : null;
 }
 
@@ -52,16 +71,7 @@ export const notificationEmailJob = z.object({
 });
 
 type EmailJob = z.infer<typeof notificationEmailJob>;
-type Sender = Pick<
-  NonNullable<ReturnType<typeof notificationEmailConfig>>,
-  "origin" | "resendKey" | "from"
->;
-
-interface EmailOutcome {
-  status: "sent" | "retry" | "uncertain" | "failed";
-  delay: number;
-  error: string | null;
-}
+type Sender = z.infer<typeof notificationConfig>;
 
 const uncertain: EmailOutcome = {
   status: "uncertain",
@@ -71,29 +81,39 @@ const uncertain: EmailOutcome = {
 
 export async function sendCmsNotificationEmail(
   job: EmailJob,
-  { from, origin, resendKey }: Sender,
+  sender: Sender,
 ): Promise<EmailOutcome> {
   const section = cmsNotificationSection(job.kind);
   const link = new URL(
     section ? `/cms/${section}` : "/cms/notifications",
-    origin,
+    sender.origin,
   );
   if (section) link.searchParams.set("record", job.recordId);
+  const subject = `Tas Made CMS · ${job.title.replace(/[\r\n]+/g, " ").slice(0, 160)}`;
+  const message = {
+    id: job.id,
+    from: sender.from,
+    to: job.email,
+    subject,
+    text: `${job.message}\n\nOpen in the CMS: ${link.href}`,
+  };
+  if (sender.provider === "gmail")
+    return sendGmailNotification(message, sender);
 
   let response: Response;
   try {
     response = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${resendKey}`,
+        Authorization: `Bearer ${sender.resendKey}`,
         "Content-Type": "application/json",
         "Idempotency-Key": `cms-notification/${job.id}`,
       },
       body: JSON.stringify({
-        from,
-        to: [job.email],
-        subject: `Tas Made CMS · ${job.title.replace(/[\r\n]+/g, " ").slice(0, 160)}`,
-        text: `${job.message}\n\nOpen in the CMS: ${link.href}`,
+        from: message.from,
+        to: [message.to],
+        subject: message.subject,
+        text: message.text,
       }),
       signal: AbortSignal.timeout(8000),
     });

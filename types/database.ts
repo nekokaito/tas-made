@@ -725,6 +725,7 @@ export type Database = {
         };
         Returns: undefined;
       };
+      cms_claim_gmail_notification_email: { Args: never; Returns: Json };
       cms_claim_notification_email: { Args: never; Returns: Json };
       cms_dashboard: {
         Args: { p_from: string | null; p_to: string | null };
