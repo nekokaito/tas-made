@@ -40,7 +40,12 @@ export default function StorefrontSounds() {
       // The forwarded click or change on a labeled control supplies the sound.
       if (!action && label instanceof HTMLLabelElement && label.control) return;
       unlockSoundEffects();
-      if (action?.matches(nativeSelection)) return;
+      if (
+        action?.matches(
+          `${nativeSelection}, [data-sound-effect="clear-notifications"]`,
+        )
+      )
+        return;
 
       if (action?.closest("[data-sound-nav]")) {
         void playSoundEffect("press");

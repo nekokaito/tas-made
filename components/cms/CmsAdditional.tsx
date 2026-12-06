@@ -3,6 +3,7 @@
 import type { FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import CmsPageTitle from "@/components/cms/CmsPageTitle";
+import CmsNotificationEmailSettings from "@/components/cms/CmsNotificationEmailSettings";
 import SiteLoader from "@/components/shared/site-loader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -130,6 +131,7 @@ export default function CmsAdditional() {
           </div>
         </form>
       )}
+      <CmsNotificationEmailSettings />
     </section>
   );
 }

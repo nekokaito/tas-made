@@ -9,6 +9,14 @@ test("the story precedes the counter in homepage reading order", () => {
   assert.match(page, /<StorefrontStory \/>\s*<CrochetCounter \/>/);
 });
 
+test("the story paragraph opts into Loubag", () => {
+  const styles = readFileSync(
+    new URL("../components/home/home.module.css", import.meta.url),
+    "utf8",
+  );
+  assert.match(styles, /\.storyText\s*\{[^}]*--font-paragraph:\s*var\(--font-loubag\)/);
+});
+
 test("the homepage leaves space below the counter before the footer", () => {
   const styles = readFileSync(
     new URL("../components/home/home.module.css", import.meta.url),

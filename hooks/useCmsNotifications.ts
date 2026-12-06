@@ -24,12 +24,19 @@ import { createClient } from "@/lib/supabase/client";
 
 export const CmsAdminId = createContext("");
 
-export function useCmsNotificationInbox(page: number, enabled = true) {
+export function useCmsNotificationInbox(
+  page: number,
+  enabled = true,
+  view: "inbox" | "unread" = "inbox",
+) {
   const adminId = useContext(CmsAdminId);
   return useQuery({
-    queryKey: ["cms", "notifications", adminId, "inbox", page],
+    queryKey: ["cms", "notifications", adminId, view, page],
     queryFn: ({ signal }) =>
-      cmsApi<CmsNotificationPage>(`notifications?page=${page}`, { signal }),
+      cmsApi<CmsNotificationPage>(
+        `notifications?page=${page}${view === "unread" ? "&view=unread" : ""}`,
+        { signal },
+      ),
     enabled,
     placeholderData: keepPreviousData,
     refetchInterval: 20_000,
@@ -105,7 +112,7 @@ export function useCmsNotificationUpdates(
     };
     document.addEventListener("click", unlock, true);
     document.addEventListener("keydown", unlock, true);
-    preloadSoundEffects(["notification"]);
+    preloadSoundEffects(["notification", "clear"]);
     return () => {
       document.removeEventListener("click", unlock, true);
       document.removeEventListener("keydown", unlock, true);

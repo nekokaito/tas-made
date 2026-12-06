@@ -6,8 +6,8 @@ import {
 } from "@/lib/sound-effects";
 
 test("short sounds preload once and reuse decoded audio across plays", async () => {
-  const fetchFile = spyOn(globalThis, "fetch").mockImplementation(async () =>
-    new Response(new Uint8Array([1, 2, 3])),
+  const fetchFile = spyOn(globalThis, "fetch").mockImplementation(
+    async () => new Response(new Uint8Array([1, 2, 3])),
   );
   const start = mock();
   const disconnect = mock();
@@ -49,8 +49,15 @@ test("short sounds preload once and reuse decoded audio across plays", async () 
     await playSoundEffect("notification");
     expect(start).toHaveBeenCalledTimes(5);
     expect(decode).toHaveBeenCalledTimes(2);
-    expect(fetchFile).toHaveBeenCalledTimes(5);
-    expect(fetchFile).toHaveBeenCalledWith("/sounds/notification.702b60fd411a.mp3");
+    await playSoundEffect("clear");
+    await playSoundEffect("clear");
+    expect(start).toHaveBeenCalledTimes(7);
+    expect(decode).toHaveBeenCalledTimes(3);
+    expect(fetchFile).toHaveBeenCalledTimes(6);
+    expect(fetchFile).toHaveBeenCalledWith(
+      "/sounds/notification.702b60fd411a.mp3",
+    );
+    expect(fetchFile).toHaveBeenCalledWith("/sounds/clear.7db450a244d0.mp3");
   } finally {
     fetchFile.mockRestore();
     if (originalAudioContext) {

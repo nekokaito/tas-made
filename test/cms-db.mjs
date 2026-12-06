@@ -5,7 +5,7 @@ import { readFile, readdir } from "node:fs/promises";
 export async function createDatabase({ through } = {}) {
   const db = new PGlite();
   await db.exec(`
-    create role anon; create role authenticated;
+    create role anon; create role authenticated; create role service_role;
     create schema auth;
     create table auth.users(id uuid primary key, email text, email_confirmed_at timestamptz, raw_user_meta_data jsonb not null default '{}'::jsonb);
     create table auth.identities(

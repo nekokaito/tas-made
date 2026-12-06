@@ -34,6 +34,13 @@ const adminNotices = [
 ];
 let orderStatus = "pending";
 let deliveryRates = { inside: 80, outside: 130, version: 1 };
+const notificationEmailSettings = {
+  email: null,
+  lastSentAt: null,
+  pending: 0,
+  failed: 0,
+  lastError: null,
+};
 let orderPaymentVerified = false;
 let receiptItemCount = 2;
 let receiptPaymentHistory = true;
@@ -196,6 +203,14 @@ const stub = createServer(async (req, res) => {
   }
   if (url.pathname === "/rest/v1/delivery_rates" && id)
     return json(deliveryRates);
+  if (url.pathname === "/rest/v1/rpc/cms_notification_email_settings" && id === adminId)
+    return json(notificationEmailSettings);
+  if (url.pathname === "/rest/v1/rpc/cms_save_notification_email" && id === adminId) {
+    let raw = "";
+    for await (const chunk of req) raw += chunk;
+    notificationEmailSettings.email = JSON.parse(raw).p_email;
+    return json(notificationEmailSettings);
+  }
   if (url.pathname === "/rest/v1/rpc/cms_save_delivery_rates" && id === adminId) {
     let raw = "";
     for await (const chunk of req) raw += chunk;
@@ -432,18 +447,26 @@ const stub = createServer(async (req, res) => {
       for await (const chunk of req) raw += chunk;
       assert.deepEqual(JSON.parse(raw), { is_read: true });
       assert.equal(url.searchParams.get("is_read"), "eq.false");
-      const target = adminNotices.find(
-        (notice) => `eq.${notice.id}` === url.searchParams.get("id"),
+      const noticeId = url.searchParams.get("id");
+      const through = url.searchParams.get("created_at");
+      const targets = adminNotices.filter((notice) =>
+        through?.startsWith("lte.")
+          ? Date.parse(notice.created_at) <= Date.parse(through.slice(4))
+          : `eq.${notice.id}` === noticeId,
       );
-      if (target) target.is_read = true;
+      for (const notice of targets) notice.is_read = true;
       res.writeHead(204).end();
       return;
     }
+    const rows =
+      url.searchParams.get("is_read") === "eq.false"
+        ? adminNotices.filter((notice) => !notice.is_read)
+        : adminNotices;
     res.setHeader(
       "Content-Range",
-      `0-${adminNotices.length - 1}/${adminNotices.length}`,
+      rows.length ? `0-${rows.length - 1}/${rows.length}` : "*/0",
     );
-    return json(adminNotices);
+    return json(rows);
   }
   if (url.pathname === "/rest/v1/notifications" && id === customerId) {
     if (
@@ -767,6 +790,9 @@ try {
   assert.deepEqual((await unavailable.json()).orders, []);
   assert.equal((await request("/api/cms/session")).status, 401);
   assert.equal((await request("/api/cms/additional")).status, 401);
+  const emailSettingsPath = "/api/cms/notification-email";
+  assert.equal((await request(emailSettingsPath)).status, 401);
+  assert.equal((await request("/api/internal/cms-notification-email", "POST")).status, 401);
   result = await request("/api/cms/session", "POST", {
     email: "admin@example.invalid",
     password: "local-integration-test",
@@ -779,6 +805,30 @@ try {
   );
   assert.equal((await request("/api/auth/session")).status, 200);
   assert.equal((await request("/api/cms/session")).status, 200);
+  const emailSettings = await request(emailSettingsPath);
+  assert.equal(emailSettings.status, 200);
+  assert.equal(emailSettings.headers.get("cache-control"), "private, no-store");
+  assert.equal((await emailSettings.json()).email, null);
+  const email = { adminId, email: "alerts@example.invalid" };
+  assert.equal(
+    (await request(emailSettingsPath, "PATCH", { ...email, email: "invalid" })).status,
+    400,
+  );
+  assert.equal(
+    (await request(emailSettingsPath, "PATCH", { ...email, adminId: customerId })).status,
+    403,
+  );
+  assert.equal(
+    (await request(emailSettingsPath, "PATCH", email, { Origin: "https://example.invalid" })).status,
+    403,
+  );
+  const emailSaved = await request(emailSettingsPath, "PATCH", { ...email, email: ` ${email.email} ` });
+  assert.equal(emailSaved.status, 200);
+  assert.equal((await emailSaved.json()).email, email.email);
+  assert.equal((await (await request(emailSettingsPath)).json()).email, email.email);
+  const emailDisabled = await request(emailSettingsPath, "PATCH", { ...email, email: null });
+  assert.equal(emailDisabled.status, 200);
+  assert.equal((await emailDisabled.json()).email, null);
   result = await request("/api/cms/additional");
   assert.equal(result.status, 200);
   assert.deepEqual(await result.json(), { inside: 80, outside: 130, version: 1 });
@@ -908,6 +958,31 @@ try {
     "custom-orders": 0,
     payments: 0,
   });
+  const unreadPath = "/api/cms/notifications?view=unread";
+  const unread = await (await request(unreadPath)).json();
+  assert.equal(unread.total, 2);
+  assert.deepEqual(
+    unread.rows.map((notice) => notice.id),
+    inbox.rows.slice(0, 2).map((notice) => notice.id),
+  );
+  assert.equal(
+    (
+      await request("/api/cms/notifications", "PATCH", {
+        by: "all",
+        adminId,
+        through: unread.rows[0].created_at,
+      })
+    ).status,
+    200,
+  );
+  assert.deepEqual(await (await request(unreadPath)).json(), {
+    rows: [],
+    total: 0,
+    pageSize: 20,
+  });
+  const history = await (await request("/api/cms/notifications")).json();
+  assert.equal(history.total, 3);
+  assert.ok(history.rows.every((notice) => notice.is_read));
   result = await request("/api/cms/payments?status=pending");
   assert.equal(result.status, 200);
   const paymentList = await result.json();

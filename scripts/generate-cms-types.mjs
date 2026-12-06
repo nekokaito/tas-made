@@ -53,28 +53,46 @@ try {
   }
   output += `}; Views: { [_ in never]: never }; Functions: {\n`;
   const { rows: functions } =
-    await db.query(`select p.proname,p.proargnames,p.proargtypes::oid[] types,p.prorettype::regtype::text result,p.proretset
+    await db.query(`select p.proname,p.proargnames,p.proargmodes,
+      coalesce(p.proallargtypes,p.proargtypes::oid[]) types,p.prorettype::regtype::text result,p.proretset
     from pg_proc p where pronamespace='public'::regnamespace
       and (proname like 'cms_%' or proname like 'customer_%' or proname like 'record_storefront_%')
     order by proname`);
   const { rows: pgTypes } = await db.query("select oid,typname from pg_type");
   const typeMap = new Map(pgTypes.map((row) => [row.oid, row.typname]));
   const fnType = (name) =>
-    name === "jsonb"
-      ? "Json"
-      : name === "bool"
-        ? "boolean"
-        : ["numeric", "integer", "bigint", "int4", "int8"].includes(name)
-          ? "number"
-          : name === "void"
-            ? "undefined"
-            : "string";
+    name?.startsWith("_")
+      ? `${fnType(name.slice(1))}[]`
+      : name === "jsonb"
+        ? "Json"
+        : name === "bool" || name === "boolean"
+          ? "boolean"
+          : ["numeric", "integer", "bigint", "int4", "int8"].includes(name)
+            ? "number"
+            : name === "void"
+              ? "undefined"
+              : "string";
   for (const fn of functions) {
+    const parameters = (fn.proargnames ?? []).map((name, index) => ({
+      name,
+      mode: fn.proargmodes?.[index] ?? "i",
+      type: fnType(typeMap.get(fn.types[index])),
+    }));
+    const results = parameters.filter(
+      ({ mode }) => mode === "t" || mode === "o" || mode === "b",
+    );
     const result = tables.has(fn.result)
       ? `Database["public"]["Tables"][${JSON.stringify(fn.result)}]["Row"]`
-      : fnType(fn.result);
-    const args = fn.proargnames
-      ? `{ ${fn.proargnames.map((name, index) => `${name}: ${fnType(typeMap.get(fn.types[index]))} | null`).join("; ")} }`
+      : (fn.result === "record" ||
+            parameters.some(({ mode }) => mode === "t")) &&
+          results.length
+        ? `{ ${results.map(({ name, type }) => `${name}: ${type}`).join("; ")} }`
+        : fnType(fn.result);
+    const inputs = parameters.filter(
+      ({ mode }) => mode === "i" || mode === "b" || mode === "v",
+    );
+    const args = inputs.length
+      ? `{ ${inputs.map(({ name, type }) => `${name}: ${type} | null`).join("; ")} }`
       : "never";
     output += `${fn.proname}: { Args: ${args}; Returns: ${result}${fn.proretset ? "[]" : ""} };\n`;
   }

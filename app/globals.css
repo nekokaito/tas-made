@@ -1,6 +1,8 @@
 @import "tailwindcss";
 
 :root {
+  --font-paragraph: var(--font-nunito), system-ui, sans-serif;
+
   /* Base */
   --background: oklch(0.98 0.01 330);
   --foreground: oklch(0.2 0.02 330);
@@ -137,6 +139,11 @@
     color: var(--color-foreground);
     font-family: var(--font-sans);
   }
+}
+
+/* Keep the paragraph font consistent when a component sets its own font. */
+p {
+  font-family: var(--font-paragraph) !important;
 }
 
 /* The homepage keeps its original document flow for GSAP presentations. */

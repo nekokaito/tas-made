@@ -30,7 +30,8 @@ export function GET(request: Request) {
   return endpoint(async () => {
     const { supabase, admin } = await requireAdmin();
     const params = new URL(request.url).searchParams;
-    if (params.get("view") === "summary") {
+    const view = params.get("view");
+    if (view === "summary") {
       const result = await supabase.rpc("cms_notification_summary");
       checkDatabase(result.error);
       return result.data;
@@ -44,10 +45,12 @@ export function GET(request: Request) {
       .parse(params.get("page") ?? 1);
     const pageSize = 20;
     const offset = (page - 1) * pageSize;
-    const result = await supabase
+    let query = supabase
       .from("cms_notifications")
       .select("*", { count: "exact" })
-      .eq("admin_id", admin.id)
+      .eq("admin_id", admin.id);
+    if (view === "unread") query = query.eq("is_read", false);
+    const result = await query
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
       .range(offset, offset + pageSize - 1);

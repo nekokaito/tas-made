@@ -260,14 +260,21 @@ export type Database = {
         ];
       };
       delivery_rates: {
-        Row: { id: boolean; inside: number; outside: number; version: number };
+        Row: {
+          id: boolean;
+          inside: number;
+          outside: number;
+          version: number;
+        };
         Insert: {
           id?: boolean;
           inside: number;
           outside: number;
           version?: number;
         };
-        Update: Partial<Database["public"]["Tables"]["delivery_rates"]["Insert"]>;
+        Update: Partial<
+          Database["public"]["Tables"]["delivery_rates"]["Insert"]
+        >;
         Relationships: [];
       };
       favorites: {
@@ -718,6 +725,7 @@ export type Database = {
         };
         Returns: undefined;
       };
+      cms_claim_notification_email: { Args: never; Returns: Json };
       cms_dashboard: {
         Args: { p_from: string | null; p_to: string | null };
         Returns: Json;
@@ -730,7 +738,18 @@ export type Database = {
         Args: { p_verified: boolean | null };
         Returns: Database["public"]["Tables"]["orders"]["Row"][];
       };
+      cms_finish_notification_email: {
+        Args: {
+          p_id: string | null;
+          p_lease_id: string | null;
+          p_outcome: string | null;
+          p_delay: number | null;
+          p_error: string | null;
+        };
+        Returns: boolean;
+      };
       cms_live_visitor_count: { Args: never; Returns: number };
+      cms_notification_email_settings: { Args: never; Returns: Json };
       cms_notification_summary: { Args: never; Returns: Json };
       cms_review_payment: {
         Args: {
@@ -767,11 +786,15 @@ export type Database = {
       };
       cms_save_delivery_rates: {
         Args: {
-          p_inside: number;
-          p_outside: number;
-          p_expected_version: number;
+          p_inside: number | null;
+          p_outside: number | null;
+          p_expected_version: number | null;
         };
         Returns: { inside: number; outside: number; version: number }[];
+      };
+      cms_save_notification_email: {
+        Args: { p_email: string | null };
+        Returns: Json;
       };
       cms_save_payment_method: {
         Args: {
@@ -806,14 +829,14 @@ export type Database = {
       };
       customer_order_receipt: { Args: { p_id: string | null }; Returns: Json };
       customer_receiptable_orders: {
-        Args: { p_ids: string[] };
+        Args: { p_ids: string[] | null };
         Returns: { order_id: string }[];
       };
       customer_request_product: {
         Args: { p_product_id: string | null };
         Returns: string;
       };
-      customer_restore_signup_profile: { Args: never; Returns: string };
+      customer_restore_signup_profile: { Args: never; Returns: boolean };
       customer_review_quote: {
         Args: { p_id: string | null; p_status: string | null };
         Returns: string;
@@ -832,7 +855,7 @@ export type Database = {
       };
       customer_signup_email_exists: {
         Args: { p_email: string | null };
-        Returns: string;
+        Returns: boolean;
       };
       customer_start_checkout: {
         Args: {

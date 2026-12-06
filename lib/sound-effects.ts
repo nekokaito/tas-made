@@ -4,6 +4,7 @@ const sounds = {
   select: { file: "select.e8973b142733.mp3", volume: 0.26 },
   press: { file: "press.8134a3b9dd6c.mp3", volume: 0.22 },
   notification: { file: "notification.702b60fd411a.mp3", volume: 0.55 },
+  clear: { file: "clear.7db450a244d0.mp3", volume: 0.55 },
 } as const;
 
 export type SoundEffect = keyof typeof sounds;

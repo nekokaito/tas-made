@@ -251,3 +251,124 @@ test("guests can submit once per request ID without an account and share a bound
     code: "42501",
   });
 });
+
+test("email delivery is opt-in and the worker exclusively claims, retries, and finishes new alerts", async () => {
+  const read = (id) =>
+    actor(id, "select public.cms_notification_email_settings() as data");
+  const save = (id, email) =>
+    actor(id, "select public.cms_save_notification_email($1) as data", [email]);
+  const worker = (sql, values = []) =>
+    db.transaction(async (tx) => {
+      await tx.exec("set local role service_role");
+      const { rows } = await tx.query(sql, values);
+      return rows[0].data;
+    });
+  const claim = () =>
+    worker("select public.cms_claim_notification_email() as data");
+  const settle = (job, outcome) =>
+    worker(
+      "select public.cms_finish_notification_email($1,$2,$3,120,$4) as data",
+      [
+        job.id,
+        job.leaseId,
+        outcome,
+        outcome === "sent" ? null : "Test email retry",
+      ],
+    );
+  const addAlert = async (owner) => {
+    const { rows } = await db.query(
+      `insert into public.cms_notifications(admin_id,kind,record_id,title,message)
+       values ($1,'order',gen_random_uuid(),'New order','An order was placed.') returning id`,
+      [owner],
+    );
+    return rows[0].id;
+  };
+
+  await assert.rejects(read(null), /permission denied/i);
+  await assert.rejects(
+    save(customer, "customer@example.com"),
+    /Admin access required/i,
+  );
+  await assert.rejects(save(admin, "not-an-inbox"), /check constraint/i);
+  await assert.rejects(
+    actor(admin, "select public.cms_claim_notification_email()"),
+    /permission denied/i,
+  );
+  await assert.rejects(
+    actor(admin, "select * from private.cms_notification_email_queue"),
+    /permission denied/i,
+  );
+  const oldAlert = await addAlert(admin);
+  assert.equal(await claim(), null);
+  assert.equal(
+    (await save(admin, "alerts@example.com")).rows[0].data.email,
+    "alerts@example.com",
+  );
+  assert.equal((await read(otherAdmin)).rows[0].data.email, null);
+  assert.equal(await claim(), null);
+
+  const alert = await addAlert(admin);
+  const [first, second] = await Promise.all([claim(), claim()]);
+  const job = first ?? second;
+  assert.ok(first === null || second === null);
+  assert.equal(job.id, alert);
+  assert.equal(job.email, "alerts@example.com");
+  assert.equal(job.message, "An order was placed.");
+  assert.equal(await settle(job, "uncertain"), true);
+  assert.equal((await read(admin)).rows[0].data.pending, 1);
+  assert.equal((await read(admin)).rows[0].data.lastError, "Test email retry");
+  assert.equal(await claim(), null);
+  await db.query(
+    "update private.cms_notification_email_queue set next_attempt_at = now() where notification_id = $1",
+    [alert],
+  );
+  const retry = await claim();
+  assert.equal(retry.id, job.id);
+  assert.notEqual(retry.leaseId, job.leaseId);
+  assert.equal(await settle(job, "sent"), false);
+  assert.equal(await settle(retry, "sent"), true);
+  assert.equal(await claim(), null);
+  const delivered = (await read(admin)).rows[0].data;
+  assert.equal(delivered.pending, 0);
+  assert.ok(delivered.lastSentAt);
+  assert.equal(
+    (
+      await db.query(
+        "select id from public.cms_notifications where id in ($1,$2)",
+        [oldAlert, alert],
+      )
+    ).rows.length,
+    2,
+  );
+
+  const uncertain = await addAlert(admin);
+  const attempted = await claim();
+  assert.equal(attempted.id, uncertain);
+  await db.query(
+    "update private.cms_notification_email_queue set leased_at = now() - interval '24 hours', next_attempt_at = now() where notification_id = $1",
+    [uncertain],
+  );
+  assert.equal(await claim(), null);
+  assert.equal((await read(admin)).rows[0].data.failed, 1);
+
+  const pending = await addAlert(admin);
+  assert.equal(
+    (await save(admin, "alerts@example.com")).rows[0].data.pending,
+    1,
+  );
+  const changed = (await save(admin, "new@example.com")).rows[0].data;
+  assert.equal(changed.pending, 0);
+  assert.equal(changed.failed, 0);
+  assert.equal(await claim(), null);
+  assert.equal(
+    (
+      await db.query("select id from public.cms_notifications where id = $1", [
+        pending,
+      ])
+    ).rows.length,
+    1,
+  );
+  await save(admin, null);
+  await addAlert(admin);
+  assert.equal(await claim(), null);
+});

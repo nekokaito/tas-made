@@ -4,6 +4,7 @@ import {
   Geist,
   Geist_Mono,
   Cabin_Sketch,
+  Nunito,
   Shantell_Sans,
 } from "next/font/google";
 import localFont from "next/font/local";
@@ -47,6 +48,12 @@ const shantellSans = Shantell_Sans({
   display: "swap",
 });
 
+const nunito = Nunito({
+  subsets: ["latin"],
+  variable: "--font-nunito",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
   title: "Tas Made",
   description: "High-quality & heartfelt\nMade to last, stitched with care",
@@ -60,7 +67,7 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" className={nunito.variable}>
       <body
         className={`${loubag.variable} ${geistSans.variable} ${geistMono.variable} ${cabinSketch.variable} ${shantellSans.variable} antialiased`}
       >

@@ -81,6 +81,17 @@ test("the navbar bell labels the unread count once and renders it as a visual ba
   assert.match(markup, /<span aria-hidden="true"[^>]*>2<\/span>/);
 });
 
+test("the dropdown list reports when there are no unread notifications", () => {
+  const markup = renderToStaticMarkup(
+    <NotificationList
+      items={[]}
+      animateRemoval
+      emptyMessage="No unread notifications."
+    />,
+  );
+  assert.match(markup, /role="status"[^>]*>No unread notifications\./);
+});
+
 test("notification icons share the surrounding color and preserve status text", () => {
   const cases = [
     ["Custom request rejected", "circle-x"],
