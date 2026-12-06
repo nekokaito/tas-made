@@ -130,25 +130,44 @@ export default function StoreCollections() {
           section,
         );
 
-        const penPosition = (
-          element: SVGGraphicsElement,
-          x: number,
-          y: number,
-        ) => {
-          const svg = element.ownerSVGElement!;
+        const measurements = new Map<
+          SVGSVGElement,
+          {
+            left: number;
+            top: number;
+            scale: number;
+            nameWidth: number;
+          }
+        >();
+        const movePencilX = gsap.quickSetter(pencilElement, "x", "px");
+        const movePencilY = gsap.quickSetter(pencilElement, "y", "px");
+
+        const measure = (svg: SVGSVGElement, name: SVGTextElement) => {
+          const cached = measurements.get(svg);
+          if (cached) return cached;
           const svgBounds = svg.getBoundingClientRect();
+          const bounds = journeyElement.getBoundingClientRect();
           const viewBox = svg.viewBox.baseVal;
           const scale = Math.min(
             svgBounds.width / viewBox.width,
             svgBounds.height / viewBox.height,
           );
-          const offsetX = (svgBounds.width - viewBox.width * scale) / 2;
-          const offsetY = (svgBounds.height - viewBox.height * scale) / 2;
-          const bounds = journeyElement.getBoundingClientRect();
-          return {
-            x: svgBounds.left + offsetX + x * scale - bounds.left - 14,
-            y: svgBounds.top + offsetY + y * scale - bounds.top - 64,
+          const geometry = {
+            left:
+              svgBounds.left -
+              bounds.left +
+              (svgBounds.width - viewBox.width * scale) / 2 -
+              14,
+            top:
+              svgBounds.top -
+              bounds.top +
+              (svgBounds.height - viewBox.height * scale) / 2 -
+              64,
+            scale,
+            nameWidth: Math.min(name.getComputedTextLength() + 12, 330),
           };
+          measurements.set(svg, geometry);
+          return geometry;
         };
 
         const drawing = gsap.timeline({
@@ -158,6 +177,7 @@ export default function StoreCollections() {
             end: context.conditions.mobile ? "bottom 75%" : "bottom 20%",
             scrub: true,
             invalidateOnRefresh: true,
+            onRefreshInit: () => measurements.clear(),
           },
         });
 
@@ -192,11 +212,19 @@ export default function StoreCollections() {
             );
           }
 
-          if (arrow && name && reveal) {
+          const svg = arrow?.ownerSVGElement;
+          if (arrow && name && reveal && svg) {
             const length = arrow.getTotalLength();
             const arrowStart = arrow.getPointAtLength(0);
             const arrowProgress = { value: 0 };
             const nameProgress = { value: 0 };
+            const geometry = () => measure(svg, name);
+            const movePencil = (x: number, y: number) => {
+              const { left, top, scale } = geometry();
+              movePencilX(left + x * scale);
+              movePencilY(top + y * scale);
+            };
+            const drawArrow = gsap.quickSetter(arrow, "strokeDashoffset");
 
             gsap.set(arrow, {
               strokeDasharray: length,
@@ -205,8 +233,8 @@ export default function StoreCollections() {
             gsap.set(reveal, { attr: { width: 0 } });
 
             drawing.to(pencilElement, {
-              x: () => penPosition(arrow, arrowStart.x, arrowStart.y).x,
-              y: () => penPosition(arrow, arrowStart.x, arrowStart.y).y,
+              x: () => geometry().left + arrowStart.x * geometry().scale,
+              y: () => geometry().top + arrowStart.y * geometry().scale,
               opacity: 1,
               duration: index === 0 ? 0.1 : 0.45,
               ease: "none",
@@ -220,13 +248,13 @@ export default function StoreCollections() {
                 onUpdate: () => {
                   const distance = length * arrowProgress.value;
                   const point = arrow.getPointAtLength(distance);
-                  gsap.set(arrow, { strokeDashoffset: length - distance });
-                  gsap.set(pencilElement, penPosition(arrow, point.x, point.y));
+                  drawArrow(length - distance);
+                  movePencil(point.x, point.y);
                 },
               })
               .to(pencilElement, {
-                x: () => penPosition(name, 70, 205).x,
-                y: () => penPosition(name, 70, 205).y,
+                x: () => geometry().left + 70 * geometry().scale,
+                y: () => geometry().top + 205 * geometry().scale,
                 duration: 0.35,
                 ease: "none",
               })
@@ -235,11 +263,9 @@ export default function StoreCollections() {
                 duration: 1.4,
                 ease: "none",
                 onUpdate: () => {
-                  const width =
-                    Math.min(name.getComputedTextLength() + 12, 330) *
-                    nameProgress.value;
+                  const width = geometry().nameWidth * nameProgress.value;
                   reveal.setAttribute("width", String(width));
-                  gsap.set(pencilElement, penPosition(name, 70 + width, 205));
+                  movePencil(70 + width, 205);
                 },
               })
               .set(reveal, { attr: { width: 330 } });

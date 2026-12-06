@@ -39,6 +39,7 @@ const server = Bun.serve({
     return Response.json(rows.slice(offset, offset + limit));
   },
 });
+mock.module("next/cache", () => ({ unstable_cache: (read) => read }));
 mock.module("server-only", () => ({}));
 mock.module("../lib/supabase/config", () => ({
   getSupabaseConfig: () => ({

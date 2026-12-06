@@ -14,6 +14,7 @@ import SignupPage from "@/app/signup/page";
 import ReelStory from "@/components/home/reel-story";
 import SparkleButton from "@/components/shared/SparkleButton";
 import BottomNav from "@/components/shared/bottom-nav";
+import { SidebarNavigation } from "@/components/shared/mobile-sidebar";
 import Header from "@/components/shared/navbar";
 import { Providers } from "@/context/providers";
 import { customerSessionOptions } from "@/hooks/useCustomerSession";
@@ -56,14 +57,21 @@ test("the homepage reel story centers its custom-order link on phones", () => {
   assert.match(link, /max-sm:mx-auto max-sm:flex max-sm:w-fit/);
 });
 
-function renderNavigation(session?: Session) {
+function renderNavigation(
+  session?: Session,
+  navigation = (
+    <>
+      <Header />
+      <BottomNav />
+    </>
+  ),
+) {
   const client = new QueryClient();
   client.setQueryData(customerSessionOptions.queryKey, session);
   return renderToStaticMarkup(
     <QueryClientProvider client={client}>
       <AppRouterContext.Provider value={router}>
-        <Header />
-        <BottomNav />
+        {navigation}
       </AppRouterContext.Provider>
     </QueryClientProvider>,
   );
@@ -97,6 +105,14 @@ test("storefront navigation shows favorites and notifications for signed-in cust
   assert.equal(markup.match(/href="\/wishlist"/g)?.length, 2);
   assert.match(markup, /data-favorite-target="mobile"/);
   assert.match(markup, /aria-label="Notifications, 0 unread"/);
+});
+
+test("the bottom navbar shows Reels only for guests", () => {
+  assert.match(renderNavigation(null, <BottomNav />), /href="\/reels"/);
+  assert.doesNotMatch(
+    renderNavigation(signedIn, <BottomNav />),
+    /href="\/reels"/,
+  );
 });
 
 test("the navbar draws the profile ring only around a rendered photo", () => {
@@ -150,5 +166,31 @@ test("login, sign-up and password recovery use the storefront layout without an 
       /tas made<span>|Back to the shop|MADE SLOWLY\. LOVED FOREVER\./i,
       pathname,
     );
+  }
+});
+
+test("mobile menu exposes shopping and help links for everyone and account actions by session", () => {
+  const menu = <SidebarNavigation close={() => {}} />;
+  for (const session of [null, signedIn, undefined]) {
+    const html = renderNavigation(session, menu);
+    for (const href of [
+      "/",
+      "/products",
+      "/reels",
+      "/custom-order",
+      "/bag",
+      "/complaint",
+      "/terms-and-policy",
+    ]) {
+      assert.ok(html.includes(`href="${href}"`), href);
+    }
+    assert.equal(html.includes("Sign out"), !!session);
+    assert.equal(html.includes('href="/profile"'), !!session);
+    assert.equal(html.includes('href="/profile#notifications"'), !!session);
+    assert.equal(html.includes('href="/orders"'), !!session);
+    assert.equal(html.includes('href="/wishlist"'), !!session);
+    assert.doesNotMatch(html, /href="\/signup"/);
+    assert.equal(html.includes('href="/login"'), session === null);
+    if (session === null) assert.match(html, /<\/nav><a[^>]+>Sign in<\/a>$/);
   }
 });

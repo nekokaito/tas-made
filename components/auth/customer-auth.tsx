@@ -166,7 +166,7 @@ export default function CustomerAuth({
     mutation.isPending ||
     (mutation.isSuccess && !mutation.data?.confirmationRequired);
   return (
-    <main ref={root} className={styles.page}>
+    <main ref={root} className={styles.page} data-mode={mode}>
       <div className={styles.layout}>
         <section
           data-auth="story"

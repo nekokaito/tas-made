@@ -7,6 +7,8 @@ import { AuthError } from "@/lib/auth/http";
 import { checkoutReturnPath } from "@/lib/checkout-payment";
 import { readDeliveryRates } from "@/lib/delivery-rates-server";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Checkout | Tas Made",
   robots: { index: false, follow: false },

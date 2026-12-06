@@ -11,6 +11,7 @@ export function useCatalog() {
       if (!response.ok) throw new Error("Could not load products.");
       return response.json();
     },
-    refetchOnWindowFocus: true,
+    staleTime: 30_000,
+    gcTime: 15 * 60_000,
   });
 }

@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  Menu,
   ShoppingBag,
   Home,
   Heart,
@@ -20,6 +19,7 @@ import CustomerAvatar from "@/components/auth/customer-avatar";
 import NotificationBell from "@/components/shared/NotificationBell";
 import NavbarTooltip from "@/components/shared/NavbarTooltip";
 import CircleFadingPlay from "@/components/ui/CircleFadingPlay";
+import MobileSidebar from "./mobile-sidebar";
 import BagTrigger from "./bag-trigger";
 import styles from "./navbar.module.css";
 
@@ -42,27 +42,20 @@ export default function Header() {
     <Tooltip.Provider delayDuration={200}>
       <header className="bg-primary" data-sound-nav>
         <div className="flex items-center justify-between px-4 md:px-8 py-4 md:py-6">
-          {/* Menu Icon - Mobile Only */}
-          <NavbarTooltip label="Menu">
-            <button type="button" aria-label="Menu" className="md:hidden">
-              <Menu className="w-6 h-6 text-foreground" />
-            </button>
-          </NavbarTooltip>
-
-          {/* Logo */}
-          <div className="flex w-auto gap-2 justify-center items-center">
+          <div className="flex items-center gap-px md:gap-2">
+            <MobileSidebar key={pathname} />
             <Image
               src="/tas-logo.png"
               alt="Tas Made Logo"
               width={40}
               height={30}
-              className="object-contain"
+              className="hidden object-contain md:block"
             />
             <h1 className="loubag-font lg:text-2xl md:text-xl text-foreground flex-1 text-center md:flex-none">
               Tas Made
             </h1>
           </div>
-          <div className="flex items-center gap-4 md:gap-6">
+          <div className="hidden items-center gap-6 md:flex">
             {navItems.map(({ href, icon: Icon, label }) => {
               const active = pathname === href;
               return (

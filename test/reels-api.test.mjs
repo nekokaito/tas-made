@@ -1,5 +1,10 @@
 import { beforeEach, expect, mock, test } from "bun:test";
 
+const expireTag = mock();
+mock.module("next/cache", () => ({
+  unstable_cache: (read) => read,
+  revalidateTag: expireTag,
+}));
 mock.module("server-only", () => ({}));
 const id = "00000000-0000-4000-8000-000000000001";
 let identity, writes, result, calls;
@@ -90,6 +95,7 @@ function send(handler, method, { item, body, source = origin } = {}) {
 }
 
 beforeEach(() => {
+  expireTag.mockClear();
   identity = "admin";
   calls = [];
   writes = [];
@@ -107,6 +113,7 @@ test("CMS requires an admin session and same-origin writes", async () => {
   expect((await send(GET, "GET")).status).toBe(403);
   expect((await send(POST, "POST", { body: input })).status).toBe(403);
   expect(writes).toEqual([]);
+  expect(expireTag).not.toHaveBeenCalled();
 });
 
 test("CMS validates and canonicalizes writes and handles duplicates and missing reels", async () => {
@@ -119,6 +126,7 @@ test("CMS validates and canonicalizes writes and handles duplicates and missing 
   ).toBe(400);
   expect(writes).toEqual([]);
   expect((await send(POST, "POST", { body: input })).status).toBe(200);
+  expect(expireTag).toHaveBeenCalledWith("published-reels", { expire: 0 });
   expect(writes[0]).toEqual([
     "insert",
     { ...input, instagram_url: "https://www.instagram.com/reel/Cat/" },

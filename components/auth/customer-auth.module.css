@@ -428,6 +428,10 @@
   .page {
     padding: 20px 16px 36px;
   }
+  .page[data-mode="login"] {
+    align-items: start;
+    padding-top: 60px;
+  }
   .layout {
     max-width: 480px;
     grid-template-columns: 1fr;

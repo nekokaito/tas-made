@@ -1,8 +1,10 @@
-import { readPublishedReels } from "@/lib/reels-data";
+import { connection } from "next/server";
+import { getCachedPublishedReels } from "@/lib/reels-data";
 import ReelsSection from "./ReelsSection";
 
 export default async function PublishedReels() {
-  const reels = await readPublishedReels().catch((error: unknown) => {
+  await connection();
+  const reels = await getCachedPublishedReels().catch((error: unknown) => {
     console.error("Unable to load published reels", {
       type: error instanceof Error ? error.name : "UnknownError",
     });

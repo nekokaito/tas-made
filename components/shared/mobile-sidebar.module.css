@@ -1,0 +1,127 @@
+.modal {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  overflow: hidden;
+  color: #61364e;
+  background: transparent;
+}
+.modal::backdrop {
+  background: transparent;
+}
+body:has(.modal[open]) {
+  overflow: hidden;
+}
+.backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(55, 33, 53, 0.38);
+  pointer-events: none;
+}
+.paper {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(86vw, 23rem);
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: max(16px, env(safe-area-inset-top)) 18px
+    max(22px, env(safe-area-inset-bottom)) 30px;
+  background:
+    linear-gradient(
+      90deg,
+      transparent 17px,
+      #d69baa 17px 18px,
+      transparent 18px
+    ),
+    linear-gradient(#89799c24 1px, transparent 1px) 0 0 / 16px 16px,
+    linear-gradient(90deg, #89799c24 1px, transparent 1px) 0 0 / 16px 16px
+      #fffdf6;
+  border-right: 3px double #cbb7c7;
+  box-shadow: 7px 0 28px #422d492b;
+}
+.heading,
+.account,
+.section a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.heading {
+  margin-bottom: 16px;
+}
+.heading h2 {
+  font-size: 1.65rem;
+}
+.heading button {
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+.account {
+  background: #eee3f0;
+  padding: 12px;
+  border: 1px solid #d4bfd0;
+  border-radius: 4px 12px 6px 4px;
+  box-shadow: 2px 3px 0 #66435815;
+}
+.account > span:first-child {
+  flex-shrink: 0;
+  outline: 3px solid #fffdf6;
+}
+.account > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.account small {
+  display: block;
+  font-size: 0.75rem;
+}
+.signIn {
+  align-self: flex-start;
+  margin-top: auto;
+  display: inline-grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 0 20px;
+  border: 1px solid #c9aabb;
+  border-radius: 8px;
+  background: #fff8fb;
+}
+.section {
+  margin: 20px 0 14px;
+}
+.section h3 {
+  font: 600 0.72rem/1.4 monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #76586c;
+  border-bottom: 1px dashed #cbb7c7;
+  padding-bottom: 5px;
+}
+.section a {
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 0.94rem;
+}
+.section a[aria-current],
+.section a:hover,
+.heading button:hover {
+  background: #eeddea;
+}
+.paper :focus-visible {
+  outline: 2px solid #875876;
+  outline-offset: 1px;
+}

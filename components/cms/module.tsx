@@ -535,7 +535,7 @@ export function CmsModule({
       setDeleting(null);
       setNotice(variables.remove ? "Deleted successfully." : "Changes saved.");
       await cache.invalidateQueries({ queryKey: ["cms"] });
-      if (section === "products")
+      if (["products", "categories", "orders", "payments"].includes(section))
         await cache.invalidateQueries({ queryKey: ["catalog"] });
     },
   });

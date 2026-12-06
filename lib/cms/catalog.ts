@@ -1,4 +1,5 @@
 import "server-only";
+import { unstable_cache } from "next/cache";
 import { createHash } from "node:crypto";
 import { createPublicClient } from "@/lib/supabase/public";
 import type { Product } from "@/types/product";
@@ -44,3 +45,12 @@ export async function readCatalog() {
       .digest("hex"),
   };
 }
+
+export const getCachedCatalog = unstable_cache(
+  readCatalog,
+  ["storefront-catalog"],
+  {
+    revalidate: 30,
+    tags: ["storefront-catalog"],
+  },
+);

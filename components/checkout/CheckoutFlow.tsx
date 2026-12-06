@@ -82,6 +82,7 @@ export default function CheckoutFlow({
         onPayment={async (updated) => {
           await queryClient.cancelQueries({ queryKey: key, exact: true });
           queryClient.setQueryData(key, updated);
+          void queryClient.invalidateQueries({ queryKey: ["catalog"] });
         }}
       />
     );

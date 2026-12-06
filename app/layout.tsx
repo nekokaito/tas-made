@@ -60,8 +60,6 @@ export const metadata: Metadata = {
   description: "High-quality & heartfelt\nMade to last, stitched with care",
 };
 
-export const dynamic = "force-dynamic";
-
 export default async function RootLayout({
   children,
 }: Readonly<{

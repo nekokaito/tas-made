@@ -70,12 +70,16 @@ test("late and replacement cursors follow the bag through close, reopen and remo
     },
   };
   const modal = {
-    hasAttribute: (name: string) => name === "open" && open,
     appendChild: body.appendChild,
   };
+  const sidebar = { appendChild: body.appendChild };
+  let focusedModal: typeof sidebar | null = null;
   const ownerDocument = {
     body,
-    getElementById: () => (mounted ? modal : null),
+    activeElement: {
+      closest: (selector: string) => selector === "dialog:modal" ? focusedModal : null,
+    },
+    querySelector: (selector: string) => selector === "dialog:modal" && mounted && open ? modal : null,
   };
   const cursor = { ownerDocument, parentElement: body as unknown };
   const sync = () => syncDialogCursor(cursor as unknown as HTMLElement);
@@ -94,6 +98,12 @@ test("late and replacement cursors follow the bag through close, reopen and remo
   sync();
   assert.equal(cursor.parentElement, body);
   open = true;
+  sync();
+  assert.equal(cursor.parentElement, modal);
+  focusedModal = sidebar;
+  sync();
+  assert.equal(cursor.parentElement, sidebar);
+  focusedModal = null;
   sync();
   assert.equal(cursor.parentElement, modal);
   mounted = false;

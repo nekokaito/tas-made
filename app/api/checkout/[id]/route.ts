@@ -1,3 +1,4 @@
+import { revalidateTag } from "next/cache";
 import { requireCustomer } from "@/lib/auth/customer";
 import { AuthError, authEndpoint, readJson, sameOrigin } from "@/lib/auth/http";
 import { checkoutId, checkoutPayment } from "@/lib/checkout-payment";
@@ -30,6 +31,7 @@ export async function POST(request: Request, { params }: CheckoutRoute) {
       p_transaction: transaction,
     });
     checkCheckoutError(error);
+    revalidateTag("storefront-catalog", { expire: 0 });
     return getCheckoutOrder(supabase, order);
   });
 }

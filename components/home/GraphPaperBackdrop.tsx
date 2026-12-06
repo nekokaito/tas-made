@@ -72,14 +72,30 @@ export default function GraphPaperBackdrop({
             move.rotation(x * 7 * depth);
           });
         };
+        let pointerFrame = 0;
+        let pointerX = 0;
+        let pointerY = 0;
         const followMouse = (event: PointerEvent) => {
           if (event.pointerType !== "mouse") return;
-          const bounds = section.getBoundingClientRect();
-          const x = (event.clientX - bounds.left) / bounds.width;
-          const y = (event.clientY - bounds.top) / bounds.height;
-          movePapers(x * 2 - 1, y * 2 - 1);
+          pointerX = event.clientX;
+          pointerY = event.clientY;
+          if (pointerFrame) return;
+          pointerFrame = requestAnimationFrame(() => {
+            pointerFrame = 0;
+            const bounds = section.getBoundingClientRect();
+            const x = (pointerX - bounds.left) / bounds.width;
+            const y = (pointerY - bounds.top) / bounds.height;
+            movePapers(x * 2 - 1, y * 2 - 1);
+          });
         };
-        const resetPapers = () => movePapers(0, 0);
+        const cancelPointerFrame = () => {
+          cancelAnimationFrame(pointerFrame);
+          pointerFrame = 0;
+        };
+        const resetPapers = () => {
+          cancelPointerFrame();
+          movePapers(0, 0);
+        };
 
         let inView = false;
         const updatePlayback = () => {
@@ -99,6 +115,7 @@ export default function GraphPaperBackdrop({
         }
 
         return () => {
+          cancelPointerFrame();
           observer.disconnect();
           document.removeEventListener("visibilitychange", updatePlayback);
           section.removeEventListener("pointermove", followMouse);

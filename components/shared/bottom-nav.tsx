@@ -28,7 +28,7 @@ export default function BottomNav() {
     { href: "/", icon: Home },
     { href: "/products", icon: PackageSearch },
     { href: "/custom-order", icon: Scissors },
-    { href: "/reels", icon: CircleFadingPlay },
+    ...(!session?.customer ? [{ href: "/reels", icon: CircleFadingPlay }] : []),
     { href: "/bag", icon: ShoppingBag },
     { href: "/wishlist", icon: Heart, requiresCustomer: true },
     { href: "/profile", icon: User, requiresCustomer: true },

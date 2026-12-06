@@ -3,6 +3,8 @@ import { requireAdmin } from "@/lib/cms/auth";
 import { CmsError } from "@/lib/cms/errors";
 import { CmsShell } from "@/components/cms/shell";
 
+export const dynamic = "force-dynamic";
+
 export default async function ManagementLayout({
   children,
 }: {

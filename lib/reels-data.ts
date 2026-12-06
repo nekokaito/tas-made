@@ -1,4 +1,5 @@
 import "server-only";
+import { unstable_cache } from "next/cache";
 import { z } from "zod";
 import { checkDatabase, CmsError } from "@/lib/cms/errors";
 import { readJson } from "@/lib/cms/http";
@@ -58,6 +59,15 @@ export async function readPublishedReels(): Promise<PublishedReel[]> {
       .range(start, end),
   );
 }
+
+export const getCachedPublishedReels = unstable_cache(
+  readPublishedReels,
+  ["published-reels"],
+  {
+    revalidate: 300,
+    tags: ["published-reels"],
+  },
+);
 
 export async function readCmsReels(client: Client): Promise<CmsReels> {
   const [reels, products] = await Promise.all([
