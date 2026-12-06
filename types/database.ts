@@ -657,6 +657,7 @@ export type Database = {
           image_url: string | null;
           image_public_id: string | null;
           is_blocked: boolean;
+          notification_email_enabled: boolean;
           block_reason: string | null;
           blocked_by: string | null;
           blocked_at: string | null;
@@ -671,6 +672,7 @@ export type Database = {
           image_url?: string | null;
           image_public_id?: string | null;
           is_blocked?: boolean;
+          notification_email_enabled?: boolean;
           block_reason?: string | null;
           blocked_by?: string | null;
           blocked_at?: string | null;
@@ -827,6 +829,21 @@ export type Database = {
       customer_checkout_status: {
         Args: { p_id: string | null };
         Returns: Json;
+      };
+      customer_claim_notification_email: { Args: never; Returns: Json };
+      customer_finish_notification_email: {
+        Args: {
+          p_id: string | null;
+          p_lease_id: string | null;
+          p_outcome: string | null;
+          p_delay: number | null;
+          p_error: string | null;
+        };
+        Returns: boolean;
+      };
+      customer_save_notification_email: {
+        Args: { p_enabled: boolean | null };
+        Returns: boolean;
       };
       customer_order_receipt: { Args: { p_id: string | null }; Returns: Json };
       customer_receiptable_orders: {

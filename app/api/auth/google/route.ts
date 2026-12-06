@@ -7,6 +7,7 @@ const googleLoginInput = z.object({
   mode: z.enum(["login", "signup"]),
   checkout: z.boolean(),
   complaint: z.boolean().optional(),
+  orders: z.boolean().optional(),
   order: checkoutId.optional(),
   attempt: checkoutId.optional(),
 });
@@ -17,7 +18,7 @@ export async function POST(request: Request) {
     if (!origin || !sameOrigin(request))
       throw new AuthError(403, "Invalid request origin.");
 
-    const { mode, checkout, complaint, order, attempt } =
+    const { mode, checkout, complaint, orders, order, attempt } =
       googleLoginInput.parse(await readJson(request));
     const callback = new URL("/auth/callback", origin);
     callback.searchParams.set("flow", "google");
@@ -28,6 +29,9 @@ export async function POST(request: Request) {
       else if (attempt) callback.searchParams.set("attempt", attempt);
     } else if (complaint) {
       callback.searchParams.set("next", "complaint");
+    } else if (orders) {
+      callback.searchParams.set("next", "orders");
+      if (order) callback.searchParams.set("order", order);
     }
 
     const supabase = await createClient();

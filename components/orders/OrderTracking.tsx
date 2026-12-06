@@ -2,12 +2,14 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import DownloadReceiptButton from "@/components/orders/DownloadReceiptButton";
 import { statuses } from "@/components/orders/data";
+import { receiptVerificationMessage } from "@/lib/cms/order-receipt";
+import { orderTrackingPath } from "@/lib/order-tracking-path";
 import type { getCustomerOrders } from "@/lib/customer-orders";
 interface OrderTrackingProps {
   result: Awaited<ReturnType<typeof getCustomerOrders>>;
 }
 export default function OrderTracking({ result }: OrderTrackingProps) {
-  const { page, orders, error, hasMore, receiptError } = result;
+  const { page, selectedOrder, orders, error, hasMore, receiptError } = result;
   const date = new Intl.DateTimeFormat("en-BD", {
     dateStyle: "medium",
     timeZone: "Asia/Dhaka",
@@ -19,9 +21,12 @@ export default function OrderTracking({ result }: OrderTrackingProps) {
 
   return (
     <main className="mx-auto max-w-4xl px-4 py-10 pb-32 text-[#61364e] sm:px-8 sm:py-16">
-      <Link href="/profile" className="back-button">
+      <Link
+        href={selectedOrder ? "/orders" : "/profile"}
+        className="back-button"
+      >
         <ArrowLeft aria-hidden="true" />
-        Back to profile
+        {selectedOrder ? "Back to all orders" : "Back to profile"}
       </Link>
       <h1 className="loubag-font mt-6 text-3xl sm:text-5xl">My orders</h1>
       <section aria-labelledby="order-tracking" className="mt-8">
@@ -40,7 +45,7 @@ export default function OrderTracking({ result }: OrderTrackingProps) {
           <div role="alert" className="mt-6 rounded-3xl bg-white/80 p-6">
             <p>{error}</p>
             <Link
-              href="/orders"
+              href={orderTrackingPath(selectedOrder)}
               className="mt-3 inline-block text-sm underline"
             >
               Try again
@@ -48,7 +53,13 @@ export default function OrderTracking({ result }: OrderTrackingProps) {
           </div>
         ) : orders.length === 0 ? (
           <div className="mt-6 rounded-3xl border border-[#e8dce5] bg-white/80 p-6">
-            <p>{page === 1 ? "No orders yet." : "No orders on this page."}</p>
+            <p>
+              {selectedOrder
+                ? "Order not found."
+                : page === 1
+                  ? "No orders yet."
+                  : "No orders on this page."}
+            </p>
             <Link
               href="/products"
               className="mt-3 inline-block text-sm underline"
@@ -88,6 +99,14 @@ export default function OrderTracking({ result }: OrderTrackingProps) {
                       Reason: {order.status_reason}
                     </p>
                   )}
+                  {selectedOrder &&
+                    !receiptError &&
+                    !order.receiptAvailable &&
+                    order.status === "pending" && (
+                      <p className="mt-2 text-sm leading-7">
+                        {receiptVerificationMessage}
+                      </p>
+                    )}
                   <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
                     <p className="text-xs text-[#95778c]">
                       Last updated {date.format(new Date(order.updated_at))}
@@ -106,7 +125,7 @@ export default function OrderTracking({ result }: OrderTrackingProps) {
             })}
           </ul>
         )}
-        {!error && (page > 1 || hasMore) && (
+        {!selectedOrder && !error && (page > 1 || hasMore) && (
           <nav
             aria-label="Order pages"
             className="mt-6 flex items-center gap-5 text-sm"

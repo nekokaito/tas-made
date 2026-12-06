@@ -4,6 +4,7 @@ import {
   signOutCustomer,
 } from "@/lib/auth/customer";
 import { checkoutReturnPath } from "@/lib/checkout-payment";
+import { orderTrackingPath, trackingOrderId } from "@/lib/order-tracking-path";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +18,8 @@ export async function GET(request: Request) {
       ? checkoutReturnPath(params.get("order"), params.get("attempt"))
       : null;
   const complaint = google && params.get("next") === "complaint";
+  const orders = google && params.get("next") === "orders";
+  const order = orders ? trackingOrderId(params.get("order")) : null;
   function errorDestination(error: string) {
     const query = new URLSearchParams({ error });
     if (checkout) {
@@ -24,6 +27,9 @@ export async function GET(request: Request) {
       for (const [key, value] of new URLSearchParams(checkout.split("?")[1])) {
         query.set(key, value);
       }
+    } else if (orders) {
+      query.set("next", "orders");
+      if (order) query.set("order", order);
     } else if (complaint) query.set("next", "complaint");
     return `${errorPage}?${query}`;
   }
@@ -43,7 +49,13 @@ export async function GET(request: Request) {
     if (result && !result.error) {
       try {
         await requireRegisteredCustomer(supabase);
-        destination = checkout ?? (complaint ? "/complaint" : "/profile");
+        destination =
+          checkout ??
+          (orders
+            ? orderTrackingPath(order)
+            : complaint
+              ? "/complaint"
+              : "/profile");
       } catch {
         destination = errorDestination("account");
         await signOutCustomer(supabase);

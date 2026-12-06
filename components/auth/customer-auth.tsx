@@ -30,7 +30,13 @@ export default function CustomerAuth({
   mode: "login" | "signup" | "recovery";
   initialError?: string;
   initialNotice?: string;
-  successPath?: "/checkout" | `/checkout?${string}` | "/profile" | "/complaint";
+  successPath?:
+    | "/checkout"
+    | `/checkout?${string}`
+    | "/profile"
+    | "/complaint"
+    | "/orders"
+    | `/orders?${string}`;
 }) {
   const signup = mode === "signup";
   const recovery = mode === "recovery";
@@ -100,6 +106,7 @@ export default function CustomerAuth({
           mode,
           checkout: destination.pathname === "/checkout",
           ...(destination.pathname === "/complaint" && { complaint: true }),
+          ...(destination.pathname === "/orders" && { orders: true }),
           order: destination.searchParams.get("order") ?? undefined,
           attempt: destination.searchParams.get("attempt") ?? undefined,
         }),

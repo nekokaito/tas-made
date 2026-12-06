@@ -9,9 +9,9 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 interface OrdersPageProps {
-  searchParams: Promise<{ page?: string }>;
+  searchParams: Promise<{ page?: string; order?: string }>;
 }
 export default async function OrdersPage({ searchParams }: OrdersPageProps) {
-  const { page } = await searchParams;
-  return <OrderTracking result={await getCustomerOrders(page)} />;
+  const { page, order } = await searchParams;
+  return <OrderTracking result={await getCustomerOrders(page, order)} />;
 }

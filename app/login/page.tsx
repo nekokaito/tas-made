@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import CustomerAuth from "@/components/auth/customer-auth";
 import { loginMessage } from "@/lib/auth/login-message";
 import { checkoutReturnPath } from "@/lib/checkout-payment";
+import { orderTrackingPath } from "@/lib/order-tracking-path";
 
 export const metadata: Metadata = {
   title: "Log in | Tas Made",
@@ -32,9 +33,11 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
       successPath={
         next === "checkout"
           ? checkoutReturnPath(order, attempt)
-          : next === "complaint"
-            ? "/complaint"
-            : "/profile"
+          : next === "orders"
+            ? orderTrackingPath(order)
+            : next === "complaint"
+              ? "/complaint"
+              : "/profile"
       }
     />
   );

@@ -13,6 +13,7 @@ const customer = {
   image_url: null,
   created_at: "2026-11-28T00:00:00Z",
 };
+let notificationEmailEnabled = true;
 let authenticated,
   lookupError,
   profile,
@@ -92,6 +93,10 @@ const client = {
     },
   },
   rpc: async (name, input) => {
+    if (name === "customer_save_notification_email") {
+      notificationEmailEnabled = input.p_enabled;
+      return { data: notificationEmailEnabled, error: null };
+    }
     if (name === "customer_signup_email_exists")
       return { data: input.p_email === existingSignupEmail, error: null };
     expect(name).toBe("customer_restore_signup_profile");
@@ -104,6 +109,10 @@ const client = {
       select: () => ({
         eq: () => ({
           maybeSingle: async () => ({ data: profile, error: null }),
+          single: async () => ({
+            data: { notification_email_enabled: notificationEmailEnabled },
+            error: null,
+          }),
         }),
       }),
     };
@@ -157,6 +166,8 @@ const session = await import("../app/api/auth/session/route");
 const cmsSession = await import("../app/api/cms/session/route");
 const signup = await import("../app/api/auth/signup/route");
 const google = await import("../app/api/auth/google/route");
+const notificationEmail =
+  await import("../app/api/auth/notification-email/route");
 const verification = await import("../app/api/auth/verification/route");
 const recovery = await import("../app/api/auth/recovery/route");
 const callback = await import("../app/auth/callback/route");
@@ -238,6 +249,18 @@ test("Google sign-in validates the request and returns customers to checkout or 
   expect(returned.headers.get("Location")).toBe(
     `/checkout?order=${customer.id}`,
   );
+  await google.POST(
+    request(endpoint, "POST", { ...input, checkout: false, orders: true }),
+  );
+  expect(lastOAuth.options.redirectTo).toContain(
+    `next=orders&order=${customer.id}`,
+  );
+  const orderReturn = await callback.GET(
+    new Request(lastOAuth.options.redirectTo + "&code=local-code"),
+  );
+  expect(orderReturn.headers.get("Location")).toBe(
+    `/orders?order=${customer.id}`,
+  );
 
   authError = { status: 400 };
   expect(
@@ -262,6 +285,49 @@ test("Google sign-in validates the request and returns customers to checkout or 
   );
   expect(denied.headers.get("Location")).toBe("/signup?error=account");
   expect(signouts).toBe(1);
+});
+
+test("only the signed-in customer can read and change their notification email setting", async () => {
+  const endpoint = "/api/auth/notification-email";
+  const input = { customerId: customer.id, enabled: false };
+  notificationEmailEnabled = true;
+  expect((await notificationEmail.GET()).status).toBe(401);
+  authenticated = true;
+  expect(await (await notificationEmail.GET()).json()).toEqual({
+    enabled: true,
+  });
+  expect(
+    (
+      await notificationEmail.PATCH(
+        request(endpoint, "PATCH", input, "https://other.invalid"),
+      )
+    ).status,
+  ).toBe(403);
+  expect(
+    (
+      await notificationEmail.PATCH(
+        request(endpoint, "PATCH", {
+          ...input,
+          customerId: "00000000-0000-4000-8000-000000000005",
+        }),
+      )
+    ).status,
+  ).toBe(403);
+  expect(
+    (
+      await notificationEmail.PATCH(
+        request(endpoint, "PATCH", { ...input, enabled: "off" }),
+      )
+    ).status,
+  ).toBe(400);
+  expect(
+    await (
+      await notificationEmail.PATCH(request(endpoint, "PATCH", input))
+    ).json(),
+  ).toEqual({ enabled: false });
+  expect(await (await notificationEmail.GET()).json()).toEqual({
+    enabled: false,
+  });
 });
 
 test("temporary auth failures preserve login and do not masquerade as expired sessions", async () => {

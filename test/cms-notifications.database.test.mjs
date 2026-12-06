@@ -394,3 +394,136 @@ test("email delivery is opt-in and the worker exclusively claims, retries, and f
   await addAlert(admin);
   assert.equal(await claimGmail(), null);
 });
+
+test("customer Gmail queues new events for the verified owner and respects email preferences", async () => {
+  const recipient = "00000000-0000-4000-8000-000000000016";
+  await db.query(
+    "insert into auth.users(id,email,email_confirmed_at) values ($1,'recipient@local.invalid',now())",
+    [recipient],
+  );
+  await db.query(
+    "insert into public.users(id,name,email) values ($1,'Recipient','old-profile@local.invalid')",
+    [recipient],
+  );
+
+  const worker = (sql, values = []) =>
+    db.transaction(async (tx) => {
+      await tx.exec("set local role service_role");
+      return (await tx.query(sql, values)).rows[0].data;
+    });
+  const claim = () =>
+    worker("select public.customer_claim_notification_email() as data");
+  const finish = ({ id, leaseId }) =>
+    worker(
+      "select public.customer_finish_notification_email($1,$2,'sent',0,null) as data",
+      [id, leaseId],
+    );
+  const place = async (number) =>
+    (
+      await db.query(
+        `insert into public.orders
+    (user_id, order_number, customer_name, customer_phone, customer_email, delivery_address, subtotal, delivery_charge, total_amount)
+    values ($1,$2,'Recipient','01700000000','checkout@local.invalid','Dhaka',100,0,100) returning id`,
+        [recipient, number],
+      )
+    ).rows[0].id;
+  const setEmail = (enabled) =>
+    actor(recipient, "select public.customer_save_notification_email($1)", [
+      enabled,
+    ]);
+  await assert.rejects(
+    actor(customer, "select public.customer_claim_notification_email()"),
+    { code: "42501" },
+  );
+  await assert.rejects(
+    actor(admin, "select public.customer_save_notification_email(false)"),
+    { code: "42501" },
+  );
+
+  const orderId = await place("TAS-EMAIL-FIRST");
+  const placed = await claim();
+  assert.equal(placed.title, "Order placed");
+  assert.equal(placed.email, "recipient@local.invalid");
+  assert.equal(placed.orderId, orderId);
+  assert.equal(placed.orderStatus, "pending");
+  assert.equal(placed.receiptAvailable, false);
+  assert.equal(await claim(), null);
+  assert.equal(await finish(placed), true);
+
+  const {
+    rows: [method],
+  } = await db.query(
+    `insert into public.payment_methods
+    (created_by,provider,account_name,account_number,account_type)
+    values ($1,'bkash','Store','01700000009','merchant') returning id`,
+    [admin],
+  );
+  const {
+    rows: [payment],
+  } = await db.query(
+    `insert into public.payments
+    (order_id,payment_method_id,sender_number,transaction_id,amount)
+    values ($1,$2,'01700000000','email-payment',100) returning id`,
+    [orderId, method.id],
+  );
+  const submitted = await claim();
+  assert.equal(submitted.title, "Payment pending review");
+  assert.equal(submitted.receiptAvailable, false);
+  await finish(submitted);
+  await actor(admin, "select public.cms_review_payment($1,'verified',null)", [
+    payment.id,
+  ]);
+  const verified = await claim();
+  assert.equal(verified.title, "Payment verified");
+  assert.equal(verified.orderStatus, "pending");
+  assert.equal(verified.receiptAvailable, true);
+  await finish(verified);
+  await actor(
+    admin,
+    "select public.cms_set_order_status($1,'completed',null)",
+    [orderId],
+  );
+  const completed = await claim();
+  assert.equal(completed.title, "Order completed");
+  assert.equal(completed.receiptAvailable, true);
+  await finish(completed);
+
+  const cancelledId = await place("TAS-EMAIL-CLOSED");
+  await finish(await claim());
+  await actor(
+    admin,
+    "select public.cms_set_order_status($1,'not_completed','Unavailable')",
+    [cancelledId],
+  );
+  const cancelled = await claim();
+  assert.equal(cancelled.title, "Order not completed");
+  assert.equal(cancelled.receiptAvailable, false);
+  await finish(cancelled);
+
+  await place("TAS-EMAIL-QUEUED");
+  await setEmail(false);
+  await place("TAS-EMAIL-OFF");
+  await setEmail(true);
+  assert.equal(await claim(), null);
+  const inbox = await actor(
+    recipient,
+    "select title from public.notifications where title = 'Order placed'",
+  );
+  assert.equal(inbox.rows.length, 4);
+
+  await place("TAS-EMAIL-OLD-ADDRESS");
+  await db.query(
+    "update auth.users set email = 'new-address@local.invalid' where id = $1",
+    [recipient],
+  );
+  assert.equal(await claim(), null);
+  await place("TAS-EMAIL-NEW-ADDRESS");
+  const newAddress = await claim();
+  assert.equal(newAddress.email, "new-address@local.invalid");
+  await db.query(
+    "update private.customer_notification_email_queue set next_attempt_at = now() where notification_id = $1",
+    [newAddress.id],
+  );
+  assert.equal(await claim(), null);
+  assert.equal(await finish(newAddress), false);
+});

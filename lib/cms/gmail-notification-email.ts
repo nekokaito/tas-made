@@ -13,6 +13,7 @@ export interface NotificationEmailMessage {
   to: string;
   subject: string;
   text: string;
+  html: string;
 }
 
 export interface EmailOutcome {
@@ -37,22 +38,34 @@ const unconfirmedDelivery: EmailOutcome = {
   error: "Gmail could not confirm delivery. Check the sender’s Sent folder.",
 };
 
+function mimeBodyPart(
+  contentType: "text/plain" | "text/html",
+  content: string,
+) {
+  return [
+    `Content-Type: ${contentType}; charset=UTF-8`,
+    "Content-Transfer-Encoding: base64",
+    "",
+    Buffer.from(content)
+      .toString("base64")
+      .match(/.{1,76}/g)
+      ?.join("\r\n") ?? "",
+  ];
+}
+
 function gmailMessage({
   id,
   from,
   to,
   subject,
   text,
+  html,
 }: NotificationEmailMessage) {
   // Ten Unicode code points fit in one RFC 2047 encoded word, even at four bytes each.
   const encodedSubject = (subject.match(/[\s\S]{1,10}/gu) ?? [])
     .map((part) => `=?UTF-8?B?${Buffer.from(part).toString("base64")}?=`)
     .join("\r\n ");
-  const encodedBody =
-    Buffer.from(text)
-      .toString("base64")
-      .match(/.{1,76}/g)
-      ?.join("\r\n") ?? "";
+  const boundary = `cms-notification-${id}`;
   const lines = [
     `From: Tas Made <${from}>`,
     `To: ${to}`,
@@ -60,10 +73,13 @@ function gmailMessage({
     `Message-ID: <cms-notification-${id}@${from.split("@")[1]}>`,
     `Date: ${new Date().toUTCString().replace("GMT", "+0000")}`,
     "MIME-Version: 1.0",
-    "Content-Type: text/plain; charset=UTF-8",
-    "Content-Transfer-Encoding: base64",
+    `Content-Type: multipart/alternative; boundary="${boundary}"`,
     "",
-    encodedBody,
+    `--${boundary}`,
+    ...mimeBodyPart("text/plain", text),
+    `--${boundary}`,
+    ...mimeBodyPart("text/html", html),
+    `--${boundary}--`,
     "",
   ];
   return Buffer.from(lines.join("\r\n")).toString("base64url");

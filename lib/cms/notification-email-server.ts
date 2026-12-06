@@ -4,7 +4,10 @@ import {
   sendGmailNotification,
   type EmailOutcome,
 } from "@/lib/cms/gmail-notification-email";
+import { renderNotificationEmail } from "@/lib/cms/notification-email-template";
 import { cmsNotificationSection } from "@/lib/cms/notifications";
+import { orderTrackingPath } from "@/lib/order-tracking-path";
+import { receiptVerificationMessage } from "@/lib/cms/order-receipt";
 
 const emailAddress = z
   .string()
@@ -70,8 +73,61 @@ export const notificationEmailJob = z.object({
   message: z.string(),
 });
 
+export const customerNotificationEmailJob = notificationEmailJob
+  .omit({ kind: true, recordId: true })
+  .extend({
+    orderId: z.string().uuid().nullable(),
+    orderStatus: z.string().nullable(),
+    customOrderId: z.string().uuid().nullable(),
+    receiptAvailable: z.boolean(),
+  });
+
 type EmailJob = z.infer<typeof notificationEmailJob>;
 type Sender = z.infer<typeof notificationConfig>;
+
+export function sendCustomerNotificationEmail(
+  job: z.infer<typeof customerNotificationEmailJob>,
+  sender: Extract<Sender, { provider: "gmail" }>,
+) {
+  const receiptAvailable = job.orderId !== null && job.receiptAvailable;
+  const url = new URL(
+    job.orderId
+      ? orderTrackingPath(job.orderId)
+      : job.customOrderId
+        ? "/custom-order"
+        : "/profile#notifications",
+    sender.origin,
+  );
+  const action = receiptAvailable
+    ? "Download your Tas Made receipt (PDF)"
+    : job.orderId
+      ? "View your order"
+      : job.customOrderId
+        ? "View your custom requests"
+        : "View your notifications";
+  const message =
+    job.orderStatus === "pending" && !receiptAvailable
+      ? `${job.message}\n\n${receiptVerificationMessage}`
+      : job.message;
+  const subject = `Tas Made · ${job.title.replace(/[\r\n]+/g, " ").slice(0, 160)}`;
+  return sendGmailNotification(
+    {
+      id: job.id,
+      from: sender.from,
+      to: job.email,
+      subject,
+      text: `${message}\n\n${action}: ${url.href}`,
+      html: renderNotificationEmail({
+        title: job.title,
+        message,
+        url,
+        label: "Your Tas Made updates",
+        action,
+      }),
+    },
+    sender,
+  );
+}
 
 const uncertain: EmailOutcome = {
   status: "uncertain",
@@ -96,6 +152,13 @@ export async function sendCmsNotificationEmail(
     to: job.email,
     subject,
     text: `${job.message}\n\nOpen in the CMS: ${link.href}`,
+    html: renderNotificationEmail({
+      title: job.title,
+      message: job.message,
+      url: link,
+      label: "CMS notification",
+      action: "Open in the CMS",
+    }),
   };
   if (sender.provider === "gmail")
     return sendGmailNotification(message, sender);
@@ -114,6 +177,7 @@ export async function sendCmsNotificationEmail(
         to: [message.to],
         subject: message.subject,
         text: message.text,
+        html: message.html,
       }),
       signal: AbortSignal.timeout(8000),
     });

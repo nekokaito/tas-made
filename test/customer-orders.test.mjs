@@ -27,6 +27,10 @@ const query = {
     return query;
   },
   order: () => query,
+  limit: async () => ({
+    data: rows.filter(({ id }) => id === filters.at(-1)[1]),
+    error: null,
+  }),
   range: async (...args) => {
     ranges.push(args);
     return {
@@ -64,9 +68,11 @@ mock.module("next/navigation", () => ({
   },
 }));
 const { default: OrdersPage } = await import("../app/orders/page");
-const render = async (page) =>
+const render = async (page, selectedOrder) =>
   renderToStaticMarkup(
-    await OrdersPage({ searchParams: Promise.resolve({ page }) }),
+    await OrdersPage({
+      searchParams: Promise.resolve({ page, order: selectedOrder }),
+    }),
   );
 
 beforeEach(() => {
@@ -106,6 +112,30 @@ test("only orders with verified payments offer a receipt even before delivery", 
   const markup = await render();
   expect(markup).toContain("TAS-002");
   expect((markup.match(/Download receipt/g) ?? []).length).toBe(1);
+});
+
+test("email links open the owned order and preserve it through sign-in", async () => {
+  const id = "00000000-0000-4000-8000-000000000012";
+  authError = new AuthError(401, "Sign in");
+  await expect(render(undefined, id)).rejects.toThrow(
+    `redirect:/login?next=orders&order=${id}`,
+  );
+  authError = null;
+  rows = [
+    { ...order, id },
+    { ...order, id: "order-2", order_number: "TAS-002" },
+  ];
+  expect(await render(undefined, id)).toContain("after payment verification");
+  receiptableIds = [id];
+  const markup = await render(undefined, id);
+  expect(markup).toContain("Download receipt");
+  expect(markup).not.toContain("TAS-002");
+  expect(filters.slice(-2)).toEqual([
+    ["user_id", "customer-1"],
+    ["id", id],
+  ]);
+  rows = [];
+  expect(await render(undefined, id)).toContain("Order not found.");
 });
 
 test("empty and failed loads have distinct states without leaking database errors", async () => {

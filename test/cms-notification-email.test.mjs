@@ -12,7 +12,7 @@ const alert = {
 };
 let job = alert;
 const rpc = mock(async (name) => ({
-  data: name.startsWith("cms_claim_") ? job : true,
+  data: name.includes("_claim_") ? job : true,
   error: null,
 }));
 mock.module("@supabase/supabase-js", () => ({ createClient: () => ({ rpc }) }));
@@ -47,13 +47,118 @@ afterAll(() => {
   }
 });
 
-const work = (token = env.CMS_NOTIFICATION_EMAIL_WORKER_SECRET) =>
+const work = (token = env.CMS_NOTIFICATION_EMAIL_WORKER_SECRET, query = "") =>
   POST(
-    new Request("http://localhost/api/internal/cms-notification-email", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}` },
-    }),
+    new Request(
+      `http://localhost/api/internal/cms-notification-email${query}`,
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      },
+    ),
   );
+
+test("customer Gmail sends each order or account notification to the claimed recipient", async () => {
+  Object.assign(process.env, gmailEnv);
+  const provider = spyOn(globalThis, "fetch");
+  try {
+    for (const [
+      title,
+      orderId,
+      orderStatus,
+      receiptAvailable,
+      button,
+      path,
+    ] of [
+      [
+        "Order placed",
+        alert.recordId,
+        "pending",
+        false,
+        "View your order",
+        `/orders?order=${alert.recordId}`,
+      ],
+      [
+        "Payment verified",
+        alert.recordId,
+        "pending",
+        true,
+        "Download your Tas Made receipt (PDF)",
+        `/orders?order=${alert.recordId}`,
+      ],
+      [
+        "Order completed",
+        alert.recordId,
+        "completed",
+        true,
+        "Download your Tas Made receipt (PDF)",
+        `/orders?order=${alert.recordId}`,
+      ],
+      [
+        "Order not completed",
+        alert.recordId,
+        "not_completed",
+        false,
+        "View your order",
+        `/orders?order=${alert.recordId}`,
+      ],
+      [
+        "Account notification",
+        null,
+        null,
+        false,
+        "View your notifications",
+        "/profile#notifications",
+      ],
+    ]) {
+      job = {
+        ...alert,
+        email: "customer@example.com",
+        title,
+        orderId,
+        orderStatus,
+        customOrderId: null,
+        receiptAvailable,
+      };
+      provider
+        .mockClear()
+        .mockResolvedValueOnce(Response.json({ access_token: "fake-access" }))
+        .mockResolvedValueOnce(Response.json({ id: "customer-email" }));
+      rpc.mockClear();
+      expect(
+        await (await work(undefined, "?audience=customer")).json(),
+      ).toEqual({ processed: true, outcome: "sent" });
+      expect(rpc).toHaveBeenNthCalledWith(
+        1,
+        "customer_claim_notification_email",
+      );
+      expect(rpc.mock.calls.at(-1)[0]).toBe(
+        "customer_finish_notification_email",
+      );
+      const raw = Buffer.from(
+        JSON.parse(provider.mock.calls[1][1].body).raw,
+        "base64url",
+      ).toString();
+      expect(raw).toContain("To: customer@example.com\r\n");
+      const htmlBase64 = raw
+        .split(
+          "Content-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n",
+        )[1]
+        .split("\r\n--")[0];
+      const html = Buffer.from(htmlBase64, "base64").toString();
+      expect(html).toContain(`>${title}</h1>`);
+      expect(html).toContain(`href="https://tasmade.example.com${path}"`);
+      expect(html).toContain(`>${button}</a>`);
+      expect(html.includes("after payment verification")).toBe(
+        orderStatus === "pending" && !receiptAvailable,
+      );
+    }
+  } finally {
+    provider.mockRestore();
+    job = alert;
+    Object.assign(process.env, env);
+  }
+});
 
 test("the worker uses a stable provider key and records acceptance for the claimed alert", async () => {
   const provider = spyOn(globalThis, "fetch").mockResolvedValue(
@@ -70,12 +175,24 @@ test("the worker uses a stable provider key and records acceptance for the claim
     expect(init.headers["Idempotency-Key"]).toBe(
       `cms-notification/${alert.id}`,
     );
-    expect(JSON.parse(init.body)).toEqual({
+    const { html, ...email } = JSON.parse(init.body);
+    expect(email).toEqual({
       from: "cms@example.com",
       to: ["alerts@example.com"],
       subject: "Tas Made CMS · New order",
       text: `A customer placed an order.\n\nOpen in the CMS: https://tasmade.example.com/cms/orders?record=${alert.recordId}`,
     });
+    expect(html).toContain('<html lang="en">');
+    expect(html).toContain("background-color:#cdaecc;padding:24px 16px");
+    expect(html).toContain("background-color:#efdae3");
+    expect(html).toContain("background-size:18px 18px");
+    expect(html).toContain("background-color:#eee2f0;border:1px solid #d9c4dd");
+    expect(html).toContain(">New order</h1>");
+    expect(html).toContain(">A customer placed an order.</td>");
+    expect(html).toContain(
+      `href="https://tasmade.example.com/cms/orders?record=${alert.recordId}"`,
+    );
+    expect(html).toContain(">Open in the CMS</a>");
     expect(rpc).toHaveBeenLastCalledWith("cms_finish_notification_email", {
       p_id: alert.id,
       p_lease_id: alert.leaseId,
@@ -119,6 +236,31 @@ test("quota and uncertain responses are deferred and never recorded as sent", as
     });
   } finally {
     provider.mockRestore();
+  }
+});
+
+test("notification HTML escapes dynamic content and links unknown kinds to the inbox", async () => {
+  job = {
+    ...alert,
+    kind: "unknown",
+    title: 'Order <new> & "ready"',
+    message: "O'Neil\r\n<img src=x onerror=alert(1)>",
+  };
+  const provider = spyOn(globalThis, "fetch").mockResolvedValue(
+    Response.json({ id: "local-email" }),
+  );
+  try {
+    await work();
+    const { html } = JSON.parse(provider.mock.calls[0][1].body);
+    expect(html).toContain("Order &lt;new&gt; &amp; &quot;ready&quot;");
+    expect(html).toContain("O&#39;Neil<br>&lt;img src=x onerror=alert(1)&gt;");
+    expect(html).not.toContain("<img");
+    expect(html).toContain(
+      'href="https://tasmade.example.com/cms/notifications"',
+    );
+  } finally {
+    provider.mockRestore();
+    job = alert;
   }
 });
 
@@ -173,12 +315,13 @@ test("Gmail sends from the authorized account to the admin’s saved address", a
       "https://gmail.googleapis.com/gmail/v1/users/sender%40gmail.com/messages/send",
     );
     expect(sendInit.headers.Authorization).toBe("Bearer local-access-token");
-    const [headers, body] = Buffer.from(
+    const raw = Buffer.from(
       JSON.parse(sendInit.body).raw,
       "base64url",
-    )
-      .toString()
-      .split("\r\n\r\n");
+    ).toString();
+    const headerEnd = raw.indexOf("\r\n\r\n");
+    const headers = raw.slice(0, headerEnd);
+    const body = raw.slice(headerEnd + 4);
     expect(headers).toContain(
       "From: Tas Made <sender@gmail.com>\r\nTo: alerts@example.com",
     );
@@ -187,8 +330,29 @@ test("Gmail sends from the authorized account to the admin’s saved address", a
       ([, word]) => Buffer.from(word, "base64").toString(),
     ).join("");
     expect(subject).toBe("Tas Made CMS · A new order 🧶 Crochet");
-    expect(Buffer.from(body, "base64").toString()).toBe(
+    const boundary = headers.match(
+      /multipart\/alternative; boundary="([^"]+)"/,
+    )?.[1];
+    expect(boundary).toBe(`cms-notification-${alert.id}`);
+    const [preamble, plainPart, htmlPart, close] = body.split(`--${boundary}`);
+    expect(preamble).toBe("");
+    expect(close).toBe("--\r\n");
+    expect(plainPart).toContain("Content-Type: text/plain; charset=UTF-8");
+    expect(htmlPart).toContain("Content-Type: text/html; charset=UTF-8");
+    const plain = Buffer.from(
+      plainPart.split("\r\n\r\n")[1],
+      "base64",
+    ).toString();
+    const html = Buffer.from(
+      htmlPart.split("\r\n\r\n")[1],
+      "base64",
+    ).toString();
+    expect(plain).toBe(
       `New order from Dhaka.\n\nOpen in the CMS: https://tasmade.example.com/cms/orders?record=${alert.recordId}`,
+    );
+    expect(html).toContain("New order from Dhaka.");
+    expect(html).toContain(
+      `href="https://tasmade.example.com/cms/orders?record=${alert.recordId}"`,
     );
     expect(rpc.mock.calls.at(-1)[1]).toMatchObject({
       p_id: alert.id,

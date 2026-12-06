@@ -1,4 +1,4 @@
--- Run after deploying the app and applying 20261206100000_cms_notification_email.sql.
+-- Run after deploying the app and applying the notification email migrations.
 -- In Supabase Vault, add cms_notification_email_site_url (the deployed site's
 -- HTTPS origin) and cms_notification_email_worker_secret (the same random secret
 -- of at least 32 characters configured as CMS_NOTIFICATION_EMAIL_WORKER_SECRET).
@@ -35,3 +35,5 @@ select cron.schedule('cms-notification-email', '* * * * *', $job$
       where not failed and next_attempt_at <= now()
     );
 $job$);
+
+select private.schedule_customer_notification_email();
