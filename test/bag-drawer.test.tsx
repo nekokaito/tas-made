@@ -45,6 +45,41 @@ test("bag opens and closes independently of the persisted cart", () => {
   }
 });
 
+test("bag quantity updates use current stock and reject invalid increases", () => {
+  const { items, addItem, addCustomOrderItem, changeQuantity } =
+    useCartStore.getState();
+  const product = {
+    id: "one",
+    name: "Crochet",
+    price: 250,
+    image: "/photo.jpg",
+    stock: 5,
+  };
+  const customProduct = { ...product, id: "custom:one", customOrderId: "one" };
+  const count = () => selectCartItemCount(useCartStore.getState());
+
+  useCartStore.setState({ items: [] });
+  try {
+    addItem(product);
+    addItem({ ...product, stock: 3 });
+    for (const invalid of [2, 0.5, NaN, Infinity]) {
+      changeQuantity(product.id, invalid);
+      assert.equal(count(), 2);
+    }
+    changeQuantity(product.id, 1);
+    assert.equal(count(), 3);
+    changeQuantity(product.id, 1);
+    assert.equal(count(), 3);
+
+    addCustomOrderItem(customProduct);
+    changeQuantity(customProduct.id, -1);
+    changeQuantity(product.id, -3);
+    assert.equal(count(), 1);
+  } finally {
+    useCartStore.setState({ items });
+  }
+});
+
 test("bag trigger is an accessible dialog button rather than a navigation link", () => {
   const markup = renderToStaticMarkup(
     <BagTrigger aria-label="View bag" data-bag-target="mobile">

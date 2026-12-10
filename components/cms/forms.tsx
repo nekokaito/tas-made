@@ -16,6 +16,7 @@ import { readProductDraft, type ProductDraft } from "@/lib/cms/product-draft";
 import { commitProductTags } from "@/lib/cms/product-tags";
 import { ProductTags } from "./product-tags";
 import { productImageError } from "@/lib/cms/product-image";
+import { productImagePlaceholder } from "@/lib/product-images";
 import { ProductImageCrop } from "./product-image-crop";
 import SiteLoader from "@/components/shared/site-loader";
 
@@ -401,7 +402,7 @@ export function CmsForm({
                 {file || image ? (
                   <Image
                     ref={imageRef}
-                    src={image || "/placeholder.svg"}
+                    src={image || productImagePlaceholder}
                     alt="Product image preview"
                     width={112}
                     height={112}

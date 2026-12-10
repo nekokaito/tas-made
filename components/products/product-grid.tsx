@@ -1,16 +1,17 @@
 "use client";
 
 import { productHref } from "@/lib/product-url";
-import { productGridImageLoader } from "@/lib/product-images";
+import {
+  productGridImageLoader,
+  productImagePlaceholder,
+} from "@/lib/product-images";
 
 import Link from "next/link";
 import Image from "next/image";
-import { useProductStore } from "@/lib/product-store";
-import { ProductGridProps } from "@/types/product";
+import type { ProductGridProps } from "@/types/product";
 import { motion, useReducedMotion } from "framer-motion";
 
 export default function ProductGrid({ products }: ProductGridProps) {
-  const setProduct = useProductStore((state) => state.setProduct);
   const shouldReduceMotion = useReducedMotion();
 
   return (
@@ -29,7 +30,6 @@ export default function ProductGrid({ products }: ProductGridProps) {
             key={product.id}
             href={productHref(product)}
             className="group min-w-0"
-            onClick={() => setProduct(product)}
           >
             <motion.div
               whileHover={{ scale: 1.05, y: -5 }}
@@ -39,7 +39,7 @@ export default function ProductGrid({ products }: ProductGridProps) {
               <div className="relative aspect-square bg-muted overflow-hidden">
                 <Image
                   loader={productGridImageLoader}
-                  src={product.image || "/placeholder.svg"}
+                  src={product.image || productImagePlaceholder}
                   alt={product.name}
                   fill
                   sizes="(max-width: 1023px) 50vw, (max-width: 1279px) 33vw, 25vw"

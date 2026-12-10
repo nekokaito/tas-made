@@ -1,6 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { productGridImageLoader } from "../lib/product-images";
+import { statSync } from "node:fs";
+import {
+  productGridImageLoader,
+  productImagePlaceholder,
+} from "../lib/product-images";
 
 test("grid images use responsive Cloudinary widths and balanced compression", () => {
   const src = "https://res.cloudinary.com/shop/image/upload/v123/product.png";
@@ -17,10 +21,15 @@ test("grid images use responsive Cloudinary widths and balanced compression", ()
 
 test("grid transformations preserve local placeholders and other delivery types", () => {
   for (const src of [
-    "/placeholder.svg",
+    productImagePlaceholder,
     "https://example.com/image/upload/photo.png",
     "https://res.cloudinary.com.evil.test/shop/image/upload/photo.png",
     "https://res.cloudinary.com/shop/image/authenticated/photo.png",
   ])
     assert.equal(productGridImageLoader({ src, width: 640 }), src);
+});
+
+test("the product image fallback resolves to a public asset", () => {
+  const file = new URL(`../public${productImagePlaceholder}`, import.meta.url);
+  assert.ok(statSync(file).isFile());
 });

@@ -1,5 +1,7 @@
 import type { ImageLoaderProps } from "next/image";
 
+export const productImagePlaceholder = "/tas-logo.png";
+
 export function productGridImageLoader({
   src,
   width,

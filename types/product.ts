@@ -15,11 +15,6 @@ export interface Product {
   customOrderId?: string;
 }
 
-export interface ProductStore {
-  product: Product | null;
-  setProduct: (p: Product) => void;
-}
-
 export interface ProductGridProps {
   products: Product[];
 }

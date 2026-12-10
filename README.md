@@ -213,9 +213,8 @@ building; `NEXT_PUBLIC_` values are bundled at build time.
   and call `getCloudinary()` to access the SDK. A complete set of cloud name,
   API key, and API secret takes precedence over `CLOUDINARY_URL`; otherwise the
   SDK reads `CLOUDINARY_URL`. Keep both formats consistent if supplying both.
-- Client-side `next-cloudinary` components read
-  `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME`. Never expose `CLOUDINARY_API_SECRET` or
-  `CLOUDINARY_URL` with a `NEXT_PUBLIC_` prefix.
+  Never expose `CLOUDINARY_API_SECRET` or `CLOUDINARY_URL` with a
+  `NEXT_PUBLIC_` prefix.
 
 The CMS and storefront catalog use these SDKs. Catalog reads require the product
 and category public-read RLS policies from the migrations; archived products are

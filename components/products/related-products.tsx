@@ -1,6 +1,7 @@
 "use client";
 
 import { productHref } from "@/lib/product-url";
+import { productImagePlaceholder } from "@/lib/product-images";
 
 import { useState, useRef, useLayoutEffect, useEffect } from "react";
 import { flushSync } from "react-dom";
@@ -8,7 +9,6 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import gsap from "gsap";
-import { useProductStore } from "@/lib/product-store";
 import { useCatalog } from "@/hooks/useCatalog";
 
 export default function RelatedProducts({ productId }: { productId: string }) {
@@ -19,7 +19,6 @@ export default function RelatedProducts({ productId }: { productId: string }) {
   const trackRef = useRef<HTMLDivElement>(null);
   const tweenRef = useRef<gsap.core.Tween | null>(null);
 
-  const setProduct = useProductStore((state) => state.setProduct);
   const otherProducts = products.filter((product) => product.id !== productId);
   const count = otherProducts.length;
   const canBrowse = count > 2;
@@ -168,12 +167,11 @@ export default function RelatedProducts({ productId }: { productId: string }) {
                 <Link
                   key={stableKey}
                   href={productHref(product)}
-                  onClick={() => setProduct(product)}
                   className="group relative block h-full min-h-40 min-w-0 w-[calc((100%-0.75rem)/2)] lg:w-[calc((100%-1rem)/2)] shrink-0 overflow-hidden rounded-4xl bg-card shadow-sm transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:aspect-[4/5] lg:aspect-auto"
                 >
                   <div className="absolute inset-0 overflow-hidden">
                     <Image
-                      src={product.image || "/placeholder.svg"}
+                      src={product.image || productImagePlaceholder}
                       alt={product.name}
                       fill
                       sizes="(min-width: 1280px) 200px, (min-width: 1024px) calc((100vw - 480px) / 4), (min-width: 768px) calc((100vw - 220px) / 2), 1px"

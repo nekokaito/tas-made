@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Flower2, Play, Pause, LoaderCircle } from "lucide-react";
+import { Play, Pause, LoaderCircle } from "lucide-react";
 import styles from "./reel-video.module.css";
 
 type ReelVideoProps = { src: string; poster: string; title: string };

@@ -64,7 +64,6 @@ export default function ProductCatalog() {
           emptyMessage="No products are available yet."
         >
           {filteredProducts.length > 0 ? (
-            
             <ProductGrid products={filteredProducts} />
           ) : (
             <ProductSearchEmpty />

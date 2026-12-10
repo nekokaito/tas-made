@@ -12,6 +12,7 @@ import {
   useCartStore,
 } from "@/lib/cart-store";
 import { productHref } from "@/lib/product-url";
+import { productImagePlaceholder } from "@/lib/product-images";
 import styles from "./bag-drawer.module.css";
 
 const formatPrice = (amount: number) =>
@@ -161,7 +162,7 @@ export default function BagDrawer() {
                       aria-label={`View ${product.name}`}
                     >
                       <Image
-                        src={product.image || "/placeholder.svg"}
+                        src={product.image || productImagePlaceholder}
                         alt=""
                         fill
                         sizes="72px"

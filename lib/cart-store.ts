@@ -46,7 +46,7 @@ export const useCartStore = create<CartStore>()(
             items: existing
               ? state.items.map((item) =>
                   item.product.id === product.id
-                    ? { ...item, quantity: item.quantity + 1 }
+                    ? { product, quantity: item.quantity + 1 }
                     : item,
                 )
               : [...state.items, { product, quantity: 1 }],
@@ -62,16 +62,35 @@ export const useCartStore = create<CartStore>()(
             : [...state.items, { product, quantity: 1 }],
         })),
 
-      changeQuantity: (productId, amount) =>
-        set((state) => ({
-          items: state.items
-            .map((item) =>
-              item.product.id === productId && !item.product.customOrderId
-                ? { ...item, quantity: item.quantity + amount }
-                : item,
-            )
-            .filter((item) => item.quantity > 0),
-        })),
+      changeQuantity: (productId, amount) => {
+        if (!Number.isSafeInteger(amount) || amount === 0) return;
+
+        set((state) => {
+          const item = state.items.find(
+            (item) =>
+              item.product.id === productId && !item.product.customOrderId,
+          );
+          if (!item) return state;
+
+          const quantity = item.quantity + amount;
+          if (
+            !Number.isSafeInteger(quantity) ||
+            (amount > 0 &&
+              item.product.stock !== undefined &&
+              quantity > item.product.stock)
+          )
+            return state;
+
+          return {
+            items:
+              quantity <= 0
+                ? state.items.filter((entry) => entry !== item)
+                : state.items.map((entry) =>
+                    entry === item ? { ...entry, quantity } : entry,
+                  ),
+          };
+        });
+      },
 
       removeItem: (productId) =>
         set((state) => ({

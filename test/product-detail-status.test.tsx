@@ -8,12 +8,13 @@ import {
 import { renderToStaticMarkup } from "react-dom/server";
 import ProductDetail from "@/components/products/product-detail";
 import { customerSessionOptions } from "@/hooks/useCustomerSession";
+import { productImagePlaceholder } from "@/lib/product-images";
 
 function renderProduct(stock: number, isBestSeller: boolean) {
   const product = {
     id: "cat",
     name: "Crochet cat",
-    image: "/placeholder.svg",
+    image: "",
     price: 450,
     stock,
     isBestSeller,
@@ -48,4 +49,8 @@ test("stock and bestseller labels depend on their own product fields", () => {
   const outOfStock = renderProduct(0, false);
   assert.match(outOfStock, />Out of stock<\/p>/);
   assert.doesNotMatch(outOfStock, /Best seller/);
+});
+
+test("product details render the public fallback for a missing image", () => {
+  assert.ok(renderProduct(2, false).includes(productImagePlaceholder));
 });

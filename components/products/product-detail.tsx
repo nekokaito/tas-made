@@ -6,6 +6,7 @@ import Image from "next/image";
 import AddToBagSection from "@/components/products/add-bag-section";
 import RelatedProducts from "@/components/products/related-products";
 import CatalogState from "@/components/products/catalog-state";
+import { productImagePlaceholder } from "@/lib/product-images";
 import { useCatalog } from "@/hooks/useCatalog";
 import type { Product } from "@/types/product";
 import ProductDetailHeader from "@/components/products/ProductDetailHeader";
@@ -39,7 +40,7 @@ export default function ProductDetail({
               {/* Product Image */}
               <div className="relative w-full min-w-0 max-w-full px-4 py-8 md:p-0 lg:aspect-3/4 lg:overflow-hidden lg:rounded-4xl">
                 <Image
-                  src={product.image || "/placeholder.svg"}
+                  src={product.image || productImagePlaceholder}
                   alt={product.name}
                   className="h-auto w-full rounded-4xl object-cover lg:absolute lg:inset-0 lg:h-full lg:max-w-full"
                   sizes="(min-width: 1280px) 584px, (min-width: 1024px) calc((100vw - 112px) / 2), (min-width: 768px) calc(100vw - 64px), calc(100vw - 32px)"
